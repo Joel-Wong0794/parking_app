@@ -17,8 +17,8 @@ npm run dev:fixture   # fully offline from recorded data, no accounts needed
 ```
 
 Open http://localhost:5173. For live data, copy `.env.example` to `.env` and run `npm run dev`.
-Live availability works without any account; address search needs a free OneMap account
-(`ONEMAP_EMAIL`, `ONEMAP_PASSWORD`). Without it, the quick-pick places and "Use my location" still work.
+Live availability works without any account; address search needs a token from a free OneMap account
+(`ONEMAP_ACCESS_TOKEN`). Without it, the quick-pick places and "Use my location" still work.
 
 "Use my location" needs HTTPS (or `localhost`). Vercel provides HTTPS.
 
@@ -65,8 +65,11 @@ the original prototype spec is [docs/v1-build-instructions.md](docs/v1-build-ins
 2. Add **Upstash Redis** from Vercel → Storage / Marketplace (free tier, Singapore region) and connect
    it to the project. It sets `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_*`).
    Without it each function instance keeps its own state and the once-a-minute limit is not shared.
-3. In Project → Settings → Environment Variables add `ONEMAP_EMAIL` and `ONEMAP_PASSWORD` (and
-   optionally `DATA_GOV_SG_API_KEY`). Never put real values in `.env.example` or any committed file.
+3. In Project → Settings → Environment Variables add `ONEMAP_ACCESS_TOKEN` (and optionally
+   `DATA_GOV_SG_API_KEY`) for Production and Preview. The OneMap token expires about every 3 days:
+   replace it and redeploy when address search stops working. To have it renewed automatically, set
+   `ONEMAP_EMAIL` and `ONEMAP_PASSWORD` instead. Never put real values in `.env.example` or any
+   committed file.
 4. Deploy. `vercel.json` pins functions to Singapore (`sin1`) and bundles `data/carparks.json`.
 
 Vercel's free Hobby plan is for non-commercial use only.
