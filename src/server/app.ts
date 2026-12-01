@@ -94,10 +94,12 @@ export function createApp({ store, carparks, providers, now }: Deps) {
     let label: string | null = null;
     try {
       label = await providers.reverse(c.req.valid('query'));
+      c.header('Cache-Control', 'public, s-maxage=86400');
     } catch (error) {
       if (!(error instanceof NotConfiguredError)) console.error(error);
+      // Do not let the CDN remember a temporary failure for a day.
+      c.header('Cache-Control', 'no-store');
     }
-    c.header('Cache-Control', 'public, s-maxage=86400');
     return c.json({ label });
   });
 

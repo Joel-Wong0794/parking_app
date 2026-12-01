@@ -99,11 +99,24 @@ test('the map uses OneMap tiles only and a pin opens its card', async ({ page })
   expect([...tileHosts].filter((host) => host !== 'www.onemap.gov.sg')).toEqual([]);
 });
 
+// Compare with clientWidth, not innerWidth: on phones innerWidth grows to fit overflowing content, so an
+// innerWidth check can never fail.
+const horizontalOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
 test('no horizontal page overflow on phones', async ({ page }) => {
   await page.goto(AMK_HUB);
   await expect(page.getByRole('article').first()).toBeVisible();
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+});
+
+test('the Filters sheet fits the screen, including the date and time picker', async ({ page }) => {
+  await page.goto(AMK_HUB); // a scheduled start shows the date and time picker
+  await page.getByRole('button', { name: /Filters/ }).click();
+  await expect(page.getByLabel('Date and time (Singapore)')).toBeVisible();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  const sheet = await page.getByRole('dialog').boundingBox();
+  expect(sheet!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
 
 test.describe('use my location', () => {

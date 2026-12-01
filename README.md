@@ -32,6 +32,7 @@ Live availability works without any account; address search needs a token from a
 | `npm run data:carparks` | Re-download HDB carpark details into `data/carparks.json`       |
 | `npm run data:fixtures` | Re-record the offline availability sample                       |
 | `npm run icons`         | Re-render PNG app icons from `public/icons/icon.svg`            |
+| `npm run smoke -- URL`  | Check a deployed site end to end (shell, API, live lots)        |
 
 First time running e2e or icons: `npx playwright install chromium`.
 
@@ -73,6 +74,33 @@ the original prototype spec is [docs/v1-build-instructions.md](docs/v1-build-ins
 4. Deploy. `vercel.json` pins functions to Singapore (`sin1`) and bundles `data/carparks.json`.
 
 Vercel's free Hobby plan is for non-commercial use only.
+
+## CI/CD
+
+```
+pull request ──► CI (GitHub Actions) ─┬─ Lint, types and unit tests ─┐
+             │                        ├─ Production build ───────────┼─► required to merge
+             │                        └─ End-to-end (phone viewports)┘
+             └─► Vercel preview deployment ──► Deploy smoke test
+merge to main ──► CI again ──► Vercel production deployment ──► Deploy smoke test
+```
+
+- **CI** (`.github/workflows/ci.yml`) runs three parallel jobs on every pull request and on `main`.
+- **CD** is Vercel's Git integration: a preview per pull request, production on every merge to `main`.
+- **Deploy smoke test** (`.github/workflows/deploy-smoke.yml`) runs `scripts/smoke.ts` against each
+  successful Vercel deployment, so a deployment that builds but does not work (missing variables,
+  broken function, live data not arriving) is reported. It can also be run by hand from the Actions tab.
+- **Data refresh** (`.github/workflows/refresh-data.yml`) opens a pull request each month when HDB
+  carpark details change; the dataset integrity tests in CI guard that pull request.
+
+One-time repository settings:
+
+1. Settings → Branches → add a rule for `main`: require a pull request and the three CI checks above.
+   Vercel deploys production straight from `main`, so this rule is what keeps untested code out.
+2. Optional, to smoke-test protected previews: in Vercel → Project → Settings → Deployment Protection,
+   create a **Protection Bypass for Automation** secret, and add it to GitHub as the repository secret
+   `VERCEL_AUTOMATION_BYPASS_SECRET`. Without it, preview checks report that the deployment is protected;
+   production is public and is always tested.
 
 ## Data sources and terms
 

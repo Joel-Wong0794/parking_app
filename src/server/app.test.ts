@@ -9,6 +9,7 @@ import { createApp, type Providers } from './app.js';
 import { loadCarparks } from './carpark-data.js';
 import { loadEnv } from './env.js';
 import { createFixtureProviders } from './providers/fixtures.js';
+import { ProviderError } from './providers/errors.js';
 import { createOneMap } from './providers/onemap.js';
 import { createMemoryStore } from './store.js';
 
@@ -101,5 +102,67 @@ describe('GET /api/reverse', () => {
     );
     expect(near.label).toBe('Ang Mo Kio Hub');
     expect(far.label).toBeNull();
+  });
+});
+
+describe('API hardening', () => {
+  it('answers the health check', async () => {
+    const response = await appWith().request('/api/health');
+    expect(await response.json()).toEqual({ ok: true });
+  });
+
+  it('never lets browsers or the CDN cache live availability', async () => {
+    const response = await appWith().request(`/api/carparks?${AMK_HUB}`);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('maps an OneMap outage to 502 with a friendly message and no CDN caching', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = appWith({ search: async () => Promise.reject(new ProviderError('OneMap responded 500')) });
+    const response = await app.request('/api/geocode?q=bishan');
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "Can't search addresses right now. Try again." });
+    expect(response.headers.get('Cache-Control') ?? '').not.toContain('s-maxage');
+  });
+
+  it('hides internal error details behind a generic 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = appWith({ search: async () => Promise.reject(new Error('redis://user:pass@host failed')) });
+    const response = await app.request('/api/geocode?q=bishan');
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('redis://');
+  });
+
+  it('does not let the CDN cache a missing label when OneMap failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = appWith({ reverse: async () => Promise.reject(new ProviderError('OneMap timeout')) });
+    const response = await app.request(`/api/reverse?${AMK_HUB}`);
+    expect(await response.json()).toEqual({ label: null });
+    expect(response.headers.get('Cache-Control') ?? '').not.toContain('s-maxage');
+  });
+
+  it('rejects geocode queries that are too short or too long', async () => {
+    const app = appWith();
+    expect((await app.request('/api/geocode?q=a')).status).toBe(400);
+    expect((await app.request(`/api/geocode?q=${'x'.repeat(101)}`)).status).toBe(400);
+  });
+
+  it('joins live lots by carpark number and leaves unmatched carparks as null', async () => {
+    const [first, second] = carparks;
+    const app = createApp({
+      store: createMemoryStore(),
+      carparks: [first!, second!],
+      providers: {
+        ...createFixtureProviders(),
+        fetchLots: async () => ({
+          [first!.id]: { available: 3, total: 9, updatedAt: '2026-12-01T10:00:00' },
+        }),
+      },
+    });
+    const query = `lat=${first!.lat}&lng=${first!.lng}&radius=3000`;
+    const body = carparksResponseSchema.parse(await (await app.request(`/api/carparks?${query}`)).json());
+    const byId = Object.fromEntries(body.carparks.map((c) => [c.id, c.lots]));
+    expect(byId[first!.id]).toEqual({ available: 3, total: 9, updatedAt: '2026-12-01T10:00:00' });
+    if (second!.id in byId) expect(byId[second!.id]).toBeNull();
   });
 });

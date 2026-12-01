@@ -1,17 +1,28 @@
+# Runs on every pull request and on main. The three jobs run in parallel; mark all three as required
+# status checks on main (Settings → Branches) so nothing reaches production without passing them.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  # Lets refresh-data.yml start CI on its own pull request: pull requests opened with the built-in
+  # GITHUB_TOKEN do not trigger workflows, but a dispatch does, and its checks count for the PR.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to the same pull request cancels the run still in progress for the old commit.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  quality:
+    name: Lint, types and unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,12 +34,38 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
       - name: Check JavaScript bundle size (150 KB gzipped budget)
         run: |
           size=$(cat dist/assets/*.js | gzip -c | wc -c)
-          echo "Gzipped JS: $size bytes"
+          echo "Gzipped JS: $size bytes" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$size" -le 153600
+
+  e2e:
+    name: End-to-end (phone viewports)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
       - uses: actions/upload-artifact@v4
