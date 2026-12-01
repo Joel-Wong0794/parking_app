@@ -19,6 +19,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "smoke": "tsx scripts/smoke.ts",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test",
     "data:carparks": "tsx scripts/build-carparks.ts",
     "data:fixtures": "tsx scripts/record-fixtures.ts",

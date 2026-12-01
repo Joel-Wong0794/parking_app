@@ -4,7 +4,8 @@
 
 1. Branch from `main` (`feat/...`, `fix/...`, `docs/...`, `data/...`).
 2. Keep each pull request small and about one thing. No drive-by refactors.
-3. `npm run check` and `npm run e2e` must pass locally; CI runs the same on every pull request.
+3. `npm run check` and `npm run e2e` must pass locally; CI runs the same on every pull request
+   (see "CI/CD" in the README). After merging, check the Deploy smoke test run for production.
 4. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, …).
 
 ## Code conventions
