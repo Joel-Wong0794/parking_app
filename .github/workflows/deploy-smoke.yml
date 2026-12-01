@@ -44,7 +44,7 @@ jobs:
             github.event.deployment.environment || 'manual' }}
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Test with the scripts from the deployed commit when the event says which one it was.
           ref: ${{ github.event.client_payload.git.sha || github.event.deployment.sha || github.sha }}
