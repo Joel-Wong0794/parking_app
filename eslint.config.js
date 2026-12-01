@@ -27,7 +27,10 @@ export default tseslint.config(
         'error',
         {
           patterns: [
-            { group: ['**/server/**', '**/web/**'], message: 'src/shared must not import server or web code.' },
+            {
+              group: ['**/server/**', '**/web/**'],
+              message: 'src/shared must not import server or web code.',
+            },
           ],
         },
       ],

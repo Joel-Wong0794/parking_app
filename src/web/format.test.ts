@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { formatAddress, formatAgo, formatDistance, formatPrice, formatRadius } from './format';
+
+describe('format', () => {
+  it('title-cases HDB addresses but keeps acronyms', () => {
+    expect(formatAddress('BLK 1/6 TANJONG PAGAR MSCP')).toBe('Blk 1/6 Tanjong Pagar MSCP');
+  });
+
+  it('shows Free instead of S$0.00', () => {
+    expect(formatPrice(0)).toBe('Free');
+    expect(formatPrice(240)).toBe('S$2.40');
+  });
+
+  it('formats distances and radii', () => {
+    expect(formatDistance(482)).toBe('480 m');
+    expect(formatDistance(1234)).toBe('1.2 km');
+    expect(formatRadius(500)).toBe('500 m');
+    expect(formatRadius(2000)).toBe('2 km');
+  });
+
+  it('describes data age', () => {
+    const now = new Date('2026-12-01T03:41:00Z');
+    expect(formatAgo(new Date('2026-12-01T03:40:30Z'), now)).toBe('Updated just now');
+    expect(formatAgo(new Date('2026-12-01T03:27:00Z'), now)).toBe('Updated 14 min ago');
+    expect(formatAgo(new Date('2026-12-01T01:00:00Z'), now)).toBe('Updated 2 h ago');
+  });
+});

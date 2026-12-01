@@ -1,0 +1,72 @@
+/* Design tokens. Dark mode redefines tokens only; components never special-case the theme. */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef0f3;
+  --border: #dde1e7;
+  --text: #14181f;
+  --text-muted: #5a6472;
+  --accent: #0b5fff;
+  --accent-hover: #084bcc;
+  --on-accent: #ffffff;
+  --status-good: #12794a;
+  --status-warn: #9a6200;
+  --status-bad: #b42318;
+  --status-full: #5a6472;
+  --status-neutral: #626d7c;
+  --banner-warn-bg: #fff4db;
+  --banner-error-bg: #fdecea;
+  --pin-dest: #14181f;
+  --pin-text: #ffffff;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --font: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+
+  --touch: 44px;
+  --sidebar-width: 420px;
+  --fade: 150ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1318;
+    --surface: #171c22;
+    --surface-2: #20262e;
+    --border: #2c333c;
+    --text: #e8ecf1;
+    --text-muted: #a3adba;
+    --accent: #6ea8ff;
+    --accent-hover: #93bfff;
+    --on-accent: #0f1318;
+    --status-good: #4cc38a;
+    --status-warn: #e0a33a;
+    --status-bad: #f0776b;
+    --status-full: #a3adba;
+    --status-neutral: #9aa4b1;
+    --banner-warn-bg: #3a2e12;
+    --banner-error-bg: #3d1d1a;
+    --pin-dest: #e8ecf1;
+    --pin-text: #0f1318;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fade: 0ms;
+  }
+}

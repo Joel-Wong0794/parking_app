@@ -1,0 +1,60 @@
+# Business rules
+
+Each rule links to its code and the test that proves it. Change the test first.
+
+## Availability status (car lots only)
+
+Code: `src/shared/domain/status.ts` · Test: `status.test.ts`
+
+| Status      | Rule                                    |
+| ----------- | --------------------------------------- |
+| Unknown     | No car-lot data, or total lots is 0     |
+| Full        | 0 lots free                             |
+| Almost full | 1–4 lots free, or under 5% of total     |
+| Plenty      | 20+ lots free and at least 20% of total |
+| Limited     | Anything else                           |
+
+Every status shows a text label and a distinct shape, never colour alone.
+
+## Parsing data.gov.sg availability
+
+Code: `src/server/providers/datagov.ts` · Test: `datagov.test.ts`
+
+- Counts arrive as strings and are converted to integers; non-numbers are skipped.
+- Only lot type `C` (cars) is used. Carparks without a `C` entry are skipped.
+- A carpark number can appear twice; the most recently updated record wins.
+- Carpark numbers not in `data/carparks.json` are ignored and counted in the logs.
+
+## Estimated cost
+
+Code: `src/shared/domain/pricing.ts`, rates in `tariffs.ts` · Test: `pricing.test.ts`
+
+- The visit is split into 30-minute blocks; a partial block is charged in full.
+- Each block is priced by the rule in force when it starts (so 5:00 pm and 10:30 pm split a visit).
+- Standard rate S$0.60 per block. Central-area carparks: S$1.20 per block Mon–Sat 7:00 am–5:00 pm.
+- Night blocks (10:30 pm–7:00 am) are summed per night and capped at S$5 when the carpark offers
+  night parking. Without a night scheme there is no cap and a caveat is shown.
+- Free parking ("SUN & PH FR 7AM-10.30PM" and similar) makes blocks free on Sundays and public holidays
+  inside the window. Unrecognised text is never treated as free; it adds a caveat.
+- Season-only carparks and visits outside short-term hours are "not allowed" and go to the Unavailable group.
+- All times are Singapore time (UTC+8, no daylight saving), whatever the device timezone.
+
+## Ranking
+
+Code: `src/shared/domain/ranking.ts` · Test: `ranking.test.ts`
+
+- Unavailable group: Unknown, not allowed, or Full while "Hide full" is on. Sorted by distance.
+- Best value: cost, then distance, then most lots free.
+- Cheapest: cost, then most lots free, then distance.
+- Closest: distance, then cost. Most space: lots free, then distance.
+- "Free parking only" and "Night parking" remove non-matching carparks entirely.
+
+## Distance
+
+Code: `src/shared/domain/geo.ts`. Straight-line (haversine) distance, shown as "approx. walk" at
+80 m per minute. Positions are rounded to 4 decimals (about 11 m) before leaving the device.
+
+## Coordinates
+
+Code: `scripts/svy21.ts` · Test: `svy21.test.ts`. SVY21 (EPSG:3414) to WGS84 with proj4. Every carpark
+must fall inside Singapore's bounds or the build script drops and reports it.

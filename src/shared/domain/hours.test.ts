@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { parseClock, parseFreeParking, parseShortTermHours } from './hours.js';
+import {
+  describeFreeParking,
+  describeShortTermHours,
+  parseClock,
+  parseFreeParking,
+  parseShortTermHours,
+} from './hours.js';
+
+describe('plain-English descriptions', () => {
+  it('describes short-term hours', () => {
+    expect(describeShortTermHours('WHOLE DAY')).toBe('Whole day');
+    expect(describeShortTermHours('NO')).toBe('Season parking only');
+    expect(describeShortTermHours('7AM-10.30PM')).toBe('7:00 am to 10:30 pm');
+    expect(describeShortTermHours('ODD TEXT')).toBe('ODD TEXT');
+  });
+
+  it('describes free-parking rules', () => {
+    expect(describeFreeParking('NO')).toBe('No');
+    expect(describeFreeParking('SUN & PH FR 1PM-10.30PM')).toBe(
+      'Sundays and public holidays, 1:00 pm to 10:30 pm',
+    );
+  });
+});
 
 describe('parseClock', () => {
   it.each([
@@ -40,6 +62,9 @@ describe('parseFreeParking', () => {
   });
 
   it('treats unparseable text as unknown, not free', () => {
-    expect(parseFreeParking('FREE ON FESTIVE DAYS')).toEqual({ kind: 'unknown', raw: 'FREE ON FESTIVE DAYS' });
+    expect(parseFreeParking('FREE ON FESTIVE DAYS')).toEqual({
+      kind: 'unknown',
+      raw: 'FREE ON FESTIVE DAYS',
+    });
   });
 });

@@ -1,5 +1,5 @@
 import type { CarparkInfo } from './carpark.js';
-import { isInWindow, parseFreeParking, parseShortTermHours } from './hours.js';
+import { describeShortTermHours, isInWindow, parseFreeParking, parseShortTermHours } from './hours.js';
 import { toSgLocal } from './sg-time.js';
 import { TARIFFS, type Tariffs } from './tariffs.js';
 
@@ -43,7 +43,10 @@ export function estimateCost(
     const local = toSgLocal(new Date(start.getTime() + i * blockMs));
 
     if (shortTerm.kind === 'window' && !isInWindow(local.minuteOfDay, shortTerm.window)) {
-      return { kind: 'not-allowed', reason: `Short-term parking only ${carpark.shortTerm.toLowerCase()}` };
+      return {
+        kind: 'not-allowed',
+        reason: `Short-term parking only ${describeShortTermHours(carpark.shortTerm)}`,
+      };
     }
 
     const isSundayOrHoliday = local.dayOfWeek === 0 || holidays.has(local.date);
@@ -93,7 +96,13 @@ export function estimateCost(
 
   const totalCents = dayCents + nightTotal;
   const basis: CostBasis =
-    totalCents === 0 && usedFreeBlock ? 'free' : capApplied ? 'night' : usedCentralRate ? 'central' : 'standard';
+    totalCents === 0 && usedFreeBlock
+      ? 'free'
+      : capApplied
+        ? 'night'
+        : usedCentralRate
+          ? 'central'
+          : 'standard';
   return { kind: 'priced', cents: totalCents, basis, caveats };
 }
 

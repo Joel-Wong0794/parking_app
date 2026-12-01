@@ -1,0 +1,150 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+// Runs against `npm run dev:fixture`: recorded availability and sample places, no accounts needed.
+// A fixed Monday 10:00 am start makes prices deterministic (standard rate S$0.60 per 30 minutes).
+const AMK_HUB = '/?to=Ang+Mo+Kio+Hub&lat=1.3693&lng=103.8484&start=2026-12-07T10:00';
+
+async function expectNoSeriousA11yViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(serious.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
+test('first visit shows the intro without asking for location', async ({ page }) => {
+  await page.addInitScript(() => {
+    const counter = window as unknown as { geoCalls: number };
+    counter.geoCalls = 0;
+    const original = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+    navigator.geolocation.getCurrentPosition = (...args) => {
+      counter.geoCalls++;
+      return original(...args);
+    };
+  });
+  await page.goto('/');
+  await expect(page.getByText("Enter where you're going to see nearby carparks.")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { geoCalls: number }).geoCalls)).toBe(0);
+  await expectNoSeriousA11yViolations(page);
+});
+
+test('a quick pick shows ranked carparks with price, lots, status and walk', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ang Mo Kio Hub' }).click();
+
+  await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
+  const first = page.getByRole('article').first();
+  await expect(first).toContainText('#1');
+  await expect(first).toContainText(/S\$\d+\.\d{2}|Free/);
+  await expect(first).toContainText(/lots free \/ \d+/);
+  await expect(first).toContainText('approx. walk');
+  await expect(first).toContainText(/Plenty|Limited|Almost full/);
+  await expect(first.getByRole('link', { name: 'Directions' })).toHaveAttribute(
+    'href',
+    /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=1\.\d+,103\.\d+$/,
+  );
+  await expectNoSeriousA11yViolations(page);
+});
+
+test('changing duration from 1h to 4h updates the estimate, and filters survive a reload', async ({
+  page,
+}) => {
+  await page.goto(`${AMK_HUB}&h=1`);
+  const firstPrice = page.getByRole('article').first().locator('p').first();
+  await expect(firstPrice).toHaveText('S$1.20');
+
+  await page.getByRole('button', { name: /Filters/ }).click();
+  await page.getByRole('dialog').getByText('4h', { exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(firstPrice).toHaveText('S$4.80');
+  await expect(page.getByRole('button', { name: /Filters/ })).toContainText('4h');
+
+  await page.reload();
+  await expect(firstPrice).toHaveText('S$4.80');
+});
+
+test('"Hide full" keeps carparks with no free lots out of the main list', async ({ page }) => {
+  await page.goto(AMK_HUB);
+  await expect(page.getByRole('article').first()).toBeVisible();
+  // Everything outside the collapsed "Unavailable" group is the main list.
+  await expect(page.locator('article:not(details article) [data-status="full"]')).toHaveCount(0);
+});
+
+test('details open in place and Escape returns focus to the toggle', async ({ page }) => {
+  await page.goto(AMK_HUB);
+  const card = page.getByRole('article').first();
+  const toggle = card.getByRole('button', { name: 'Details' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(card.getByText('Carpark number')).toBeVisible();
+  await expect(card.getByText('Price is an estimate based on standard HDB rates.')).toBeVisible();
+  await card.getByRole('link', { name: 'Open in Waze' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+});
+
+test('the map uses OneMap tiles only and a pin opens its card', async ({ page }) => {
+  const tileHosts = new Set<string>();
+  page.on('request', (request) => {
+    if (request.resourceType() === 'image' && request.url().endsWith('.png')) {
+      tileHosts.add(new URL(request.url()).host);
+    }
+  });
+  await page.goto(AMK_HUB);
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'OneMap' })).toBeVisible();
+
+  await page.locator('.leaflet-marker-icon[title*="lots free"]').first().click();
+  await expect(page.locator('article[data-selected]')).toBeVisible();
+  expect([...tileHosts].filter((host) => host !== 'www.onemap.gov.sg')).toEqual([]);
+});
+
+test('no horizontal page overflow on phones', async ({ page }) => {
+  await page.goto(AMK_HUB);
+  await expect(page.getByRole('article').first()).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test.describe('use my location', () => {
+  test.describe('when allowed', () => {
+    test.use({ geolocation: { latitude: 1.3695, longitude: 103.8486 }, permissions: ['geolocation'] });
+
+    test('shows the address label and nearby carparks', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Use my location' }).click();
+      await expect(page.getByRole('combobox')).toHaveValue('Ang Mo Kio Hub');
+      await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
+      await expect(page.getByRole('article').first()).toContainText('from you');
+      // The device position is never written to the URL.
+      expect(page.url()).not.toContain('1.369');
+    });
+  });
+
+  test.describe('when outside Singapore', () => {
+    test.use({ geolocation: { latitude: 51.5, longitude: -0.12 }, permissions: ['geolocation'] });
+
+    test('explains that only Singapore is covered', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Use my location' }).click();
+      await expect(page.getByRole('alert')).toHaveText(
+        'Your location is outside Singapore. Search for an address instead.',
+      );
+    });
+  });
+
+  test.describe('when denied', () => {
+    test.use({ permissions: [] });
+
+    test('shows the exact guidance and search still works', async ({ page }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Use my location' }).click();
+      await expect(page.getByRole('alert')).toHaveText(
+        'Location access is off. Allow it in your browser settings, or search for an address.',
+      );
+      await page.getByRole('combobox').fill('bishan');
+      await page.getByRole('option', { name: /Bishan MRT Station/ }).click();
+      await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
+    });
+  });
+});

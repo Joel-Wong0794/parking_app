@@ -1,3 +1,5 @@
+import { formatMinuteOfDay } from './sg-time.js';
+
 /** A daily time window in minutes since midnight. `end` is exclusive and may be 1440 (midnight). */
 export type DailyWindow = { start: number; end: number };
 
@@ -8,9 +10,7 @@ export type ShortTermHours =
   | { kind: 'unknown'; raw: string };
 
 export type FreeParkingRule =
-  | { kind: 'none' }
-  | { kind: 'sundays-and-holidays'; window: DailyWindow }
-  | { kind: 'unknown'; raw: string };
+  { kind: 'none' } | { kind: 'sundays-and-holidays'; window: DailyWindow } | { kind: 'unknown'; raw: string };
 
 /** "7AM" → 420, "10.30PM" → 1350, "12PM" → 720, "12AM" → 0. Returns null if unrecognised. */
 export function parseClock(text: string): number | null {
@@ -52,4 +52,25 @@ export function parseFreeParking(raw: string): FreeParkingRule {
   const match = /^SUN & PH FR (.+)$/.exec(text);
   const window = match ? parseWindow(match[1]!) : null;
   return window ? { kind: 'sundays-and-holidays', window } : { kind: 'unknown', raw };
+}
+
+const describeWindow = ({ start, end }: DailyWindow) =>
+  `${formatMinuteOfDay(start)} to ${formatMinuteOfDay(end)}`;
+
+/** Plain-English short-term hours, e.g. "7:00 am to 7:00 pm". Unrecognised text is shown as-is. */
+export function describeShortTermHours(raw: string): string {
+  const rule = parseShortTermHours(raw);
+  if (rule.kind === 'whole-day') return 'Whole day';
+  if (rule.kind === 'season-only') return 'Season parking only';
+  if (rule.kind === 'window') return describeWindow(rule.window);
+  return raw;
+}
+
+/** Plain-English free-parking rule, e.g. "Sundays and public holidays, 7:00 am to 10:30 pm". */
+export function describeFreeParking(raw: string): string {
+  const rule = parseFreeParking(raw);
+  if (rule.kind === 'none') return 'No';
+  if (rule.kind === 'sundays-and-holidays')
+    return `Sundays and public holidays, ${describeWindow(rule.window)}`;
+  return raw;
 }

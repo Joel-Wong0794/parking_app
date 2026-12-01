@@ -47,7 +47,10 @@ describe('estimateCost', () => {
   });
 
   it('does not cap a short evening below the cap', () => {
-    expect(estimateCost(standard, sg('2026-12-07T22:00'), 2)).toMatchObject({ cents: 240, basis: 'standard' });
+    expect(estimateCost(standard, sg('2026-12-07T22:00'), 2)).toMatchObject({
+      cents: 240,
+      basis: 'standard',
+    });
   });
 
   it('is free inside the Sunday free-parking window', () => {
@@ -59,7 +62,10 @@ describe('estimateCost', () => {
   });
 
   it('charges the part of a Sunday visit after the free window ends at 10:30 pm', () => {
-    expect(estimateCost(sundayFree, sg('2026-12-06T22:00'), 1)).toMatchObject({ cents: 60, basis: 'standard' });
+    expect(estimateCost(sundayFree, sg('2026-12-06T22:00'), 1)).toMatchObject({
+      cents: 60,
+      basis: 'standard',
+    });
   });
 
   it('is not free on a Saturday', () => {
@@ -75,11 +81,18 @@ describe('estimateCost', () => {
 
   it('refuses visits outside short-term parking hours', () => {
     const result = estimateCost({ ...standard, shortTerm: '7AM-7PM' }, sg('2026-12-07T18:30'), 1);
-    expect(result).toEqual({ kind: 'not-allowed', reason: 'Short-term parking only 7am-7pm' });
+    expect(result).toEqual({ kind: 'not-allowed', reason: 'Short-term parking only 7:00 am to 7:00 pm' });
   });
 
   it('flags an unrecognised free-parking rule instead of guessing', () => {
-    const result = estimateCost({ ...standard, freeParking: 'FREE ON FESTIVE DAYS' }, sg('2026-12-06T10:00'), 1);
-    expect(result).toMatchObject({ cents: 120, caveats: ['Free-parking rule not recognised ("FREE ON FESTIVE DAYS")'] });
+    const result = estimateCost(
+      { ...standard, freeParking: 'FREE ON FESTIVE DAYS' },
+      sg('2026-12-06T10:00'),
+      1,
+    );
+    expect(result).toMatchObject({
+      cents: 120,
+      caveats: ['Free-parking rule not recognised ("FREE ON FESTIVE DAYS")'],
+    });
   });
 });

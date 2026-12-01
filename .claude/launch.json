@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "parkwise",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "parkwise-fixture",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:fixture"],
+      "port": 5173
+    }
+  ]
+}

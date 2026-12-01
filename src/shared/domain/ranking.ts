@@ -62,7 +62,9 @@ export function rankCarparks<T extends Rankable>(
     if (filters.nightOnly && !item.nightParking) continue;
     if (filters.freeOnly && costOf(item) !== 0) continue;
     const isUnavailable =
-      item.status === 'unknown' || item.cost.kind === 'not-allowed' || (filters.hideFull && item.status === 'full');
+      item.status === 'unknown' ||
+      item.cost.kind === 'not-allowed' ||
+      (filters.hideFull && item.status === 'full');
     (isUnavailable ? unavailable : main).push(item);
   }
   return { main: main.sort(COMPARATORS[sort]), unavailable: unavailable.sort(byDistance) };

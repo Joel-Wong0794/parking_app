@@ -5,13 +5,10 @@
 import { z } from 'zod';
 import type { CarparkInfo, Lots } from './domain/carpark.js';
 import { SINGAPORE_BOUNDS } from './domain/geo.js';
+import { DEFAULT_RADIUS, MAX_RADIUS } from './search-options.js';
 
 const latitude = z.coerce.number().min(SINGAPORE_BOUNDS.minLat).max(SINGAPORE_BOUNDS.maxLat);
 const longitude = z.coerce.number().min(SINGAPORE_BOUNDS.minLng).max(SINGAPORE_BOUNDS.maxLng);
-
-export const RADIUS_OPTIONS = [500, 1000, 2000] as const;
-export const DEFAULT_RADIUS = 1000;
-const MAX_RADIUS = 3000;
 
 // ── Requests ────────────────────────────────────────────────────────────────
 

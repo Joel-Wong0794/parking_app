@@ -33,7 +33,8 @@ export function createApp({ store, carparks, providers, now }: Deps) {
   const fetchLots = async () => {
     const lots = await providers.fetchLots();
     const unmatched = Object.keys(lots).filter((id) => !knownIds.has(id)).length;
-    if (unmatched > 0) console.info(`Availability: ignored ${unmatched} carpark numbers missing from carparks.json`);
+    if (unmatched > 0)
+      console.info(`Availability: ignored ${unmatched} carpark numbers missing from carparks.json`);
     return lots;
   };
 
@@ -75,7 +76,10 @@ export function createApp({ store, carparks, providers, now }: Deps) {
       return c.json({ results });
     } catch (error) {
       if (error instanceof NotConfiguredError) {
-        return c.json({ error: 'Address search is not set up yet. Use a suggested place or your location.' }, 503);
+        return c.json(
+          { error: 'Address search is not set up yet. Use a suggested place or your location.' },
+          503,
+        );
       }
       if (error instanceof ProviderError || error instanceof ZodError) {
         console.error(error);

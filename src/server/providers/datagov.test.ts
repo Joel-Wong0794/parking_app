@@ -4,7 +4,11 @@ import { parseAvailability } from './datagov.js';
 const record = (carpark_number: string, update_datetime: string, info: [string, string, string][]) => ({
   carpark_number,
   update_datetime,
-  carpark_info: info.map(([lot_type, lots_available, total_lots]) => ({ lot_type, lots_available, total_lots })),
+  carpark_info: info.map(([lot_type, lots_available, total_lots]) => ({
+    lot_type,
+    lots_available,
+    total_lots,
+  })),
 });
 
 describe('parseAvailability', () => {

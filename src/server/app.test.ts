@@ -16,7 +16,11 @@ const carparks = loadCarparks();
 const AMK_HUB = 'lat=1.3693&lng=103.8484';
 
 function appWith(providers: Partial<Providers> = {}) {
-  return createApp({ store: createMemoryStore(), carparks, providers: { ...createFixtureProviders(), ...providers } });
+  return createApp({
+    store: createMemoryStore(),
+    carparks,
+    providers: { ...createFixtureProviders(), ...providers },
+  });
 }
 
 describe('GET /api/carparks', () => {
@@ -69,9 +73,9 @@ describe('GET /api/geocode', () => {
   it('never returns the OneMap token to the browser', async () => {
     const secret = 'secret-onemap-token-123';
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ results: [] }), { status: 200 }),
-    );
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ results: [] }), { status: 200 }));
     const oneMap = createOneMap(loadEnv({ ONEMAP_ACCESS_TOKEN: secret }), createMemoryStore());
     const app = appWith({ search: oneMap.search, reverse: oneMap.reverse });
     const responses = await Promise.all([
@@ -92,7 +96,9 @@ describe('GET /api/reverse', () => {
   it('returns a label near a fixture place and null elsewhere', async () => {
     const app = appWith();
     const near = reverseResponseSchema.parse(await (await app.request(`/api/reverse?${AMK_HUB}`)).json());
-    const far = reverseResponseSchema.parse(await (await app.request('/api/reverse?lat=1.44&lng=103.79')).json());
+    const far = reverseResponseSchema.parse(
+      await (await app.request('/api/reverse?lat=1.44&lng=103.79')).json(),
+    );
     expect(near.label).toBe('Ang Mo Kio Hub');
     expect(far.label).toBeNull();
   });

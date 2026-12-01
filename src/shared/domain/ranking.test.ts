@@ -50,12 +50,21 @@ describe('rankCarparks', () => {
 
   it('keeps full carparks in the main list when "Hide full" is off', () => {
     const items = [item('ok'), item('full', { status: 'full', available: 0 })];
-    expect(ids(rankCarparks(items, 'most-space', { ...defaults, hideFull: false }).main)).toEqual(['ok', 'full']);
+    expect(ids(rankCarparks(items, 'most-space', { ...defaults, hideFull: false }).main)).toEqual([
+      'ok',
+      'full',
+    ]);
   });
 
   it('applies free-only and night-parking filters', () => {
-    const items = [item('free', { cost: priced(0) }), item('paid'), item('free-no-night', { cost: priced(0), nightParking: false })];
-    expect(ids(rankCarparks(items, 'closest', { ...defaults, freeOnly: true, nightOnly: true }).main)).toEqual(['free']);
+    const items = [
+      item('free', { cost: priced(0) }),
+      item('paid'),
+      item('free-no-night', { cost: priced(0), nightParking: false }),
+    ];
+    expect(
+      ids(rankCarparks(items, 'closest', { ...defaults, freeOnly: true, nightOnly: true }).main),
+    ).toEqual(['free']);
   });
 
   it('sorts by distance for closest', () => {

@@ -80,13 +80,19 @@ export function createOneMap(env: Env, store: Store) {
     let response = await request(await getToken());
     if (response.status === 401 && !env.ONEMAP_ACCESS_TOKEN) response = await request(await getToken(true));
     if (response.status === 401) throw new ProviderError('OneMap rejected the access token');
-    if (!response.ok) throw new ProviderError(`OneMap responded ${response.status} for ${path.split('?')[0]}`);
+    if (!response.ok)
+      throw new ProviderError(`OneMap responded ${response.status} for ${path.split('?')[0]}`);
     return response.json();
   }
 
   return {
     async search(query: string): Promise<Place[]> {
-      const params = new URLSearchParams({ searchVal: query, returnGeom: 'Y', getAddrDetails: 'Y', pageNum: '1' });
+      const params = new URLSearchParams({
+        searchVal: query,
+        returnGeom: 'Y',
+        getAddrDetails: 'Y',
+        pageNum: '1',
+      });
       const body = searchResponseSchema.parse(await authorisedGet(`/api/common/elastic/search?${params}`));
       return body.results
         .map((result) => ({
