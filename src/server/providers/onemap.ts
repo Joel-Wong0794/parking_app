@@ -42,7 +42,8 @@ type CachedToken = { token: string; expiresAt: number };
 const present = (value: string | undefined) => (value && value !== 'NIL' ? value : undefined);
 
 export function titleCase(text: string): string {
-  return text.toLowerCase().replace(/\b([a-z])/g, (letter) => letter.toUpperCase());
+  // A letter starts a word unless it follows another letter, a digit or an apostrophe ("St. Andrew's").
+  return text.toLowerCase().replace(/(?<![\p{L}\p{N}'’])\p{L}/gu, (letter) => letter.toUpperCase());
 }
 
 /**

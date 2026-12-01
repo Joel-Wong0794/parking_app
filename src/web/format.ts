@@ -22,7 +22,8 @@ export function formatPrice(cents: number): string {
 
 /** 480 → "480 m"; 1234 → "1.2 km". */
 export function formatDistance(meters: number): string {
-  return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
+  const tens = Math.round(meters / 10) * 10;
+  return tens < 1000 ? `${tens} m` : `${(meters / 1000).toFixed(1)} km`;
 }
 
 /** 500 → "500 m"; 1000 → "1 km". */

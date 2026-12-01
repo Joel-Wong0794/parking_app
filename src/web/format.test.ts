@@ -25,3 +25,21 @@ describe('format', () => {
     expect(formatAgo(new Date('2026-12-01T01:00:00Z'), now)).toBe('Updated 2 h ago');
   });
 });
+
+describe('format edge cases', () => {
+  it('never shows "1000 m": distances that round up to 1 km switch to km', () => {
+    expect(formatDistance(994)).toBe('990 m');
+    expect(formatDistance(995)).toBe('1.0 km');
+    expect(formatDistance(999)).toBe('1.0 km');
+  });
+
+  it('shows prices to the cent', () => {
+    expect(formatPrice(500)).toBe('S$5.00');
+    expect(formatPrice(1)).toBe('S$0.01');
+  });
+
+  it('treats a server clock slightly ahead of the device as "just now"', () => {
+    const now = new Date('2026-12-01T03:41:00Z');
+    expect(formatAgo(new Date('2026-12-01T03:42:00Z'), now)).toBe('Updated just now');
+  });
+});
