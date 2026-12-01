@@ -11,6 +11,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write # to start CI on the data branch (see the last step)
 
 jobs:
   refresh:
@@ -46,3 +47,6 @@ jobs:
             --title "data: refresh HDB carpark information ($(date +%Y-%m))" \
             --body "Automated monthly refresh. Changed or new records: $added. Changed or removed records: $removed. Review the diff, then merge." \
             || echo "A pull request for $branch already exists."
+          # This pull request was opened with GITHUB_TOKEN, which does not trigger CI. Start CI on the
+          # branch directly so the required checks report and the pull request can be merged.
+          gh workflow run ci.yml --ref "$branch"

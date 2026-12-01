@@ -6,6 +6,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Lets refresh-data.yml start CI on its own pull request: pull requests opened with the built-in
+  # GITHUB_TOKEN do not trigger workflows, but a dispatch does, and its checks count for the PR.
+  workflow_dispatch:
 
 permissions:
   contents: read
