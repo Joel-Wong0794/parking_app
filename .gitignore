@@ -14,8 +14,7 @@ service-account*.json
 .npmrc
 
 # ── Dependencies and build output ────────────────────────────
-# No trailing slash: node_modules is a Windows junction (see README), which git may see as a link.
-node_modules
+node_modules/
 dist/
 build/
 .vite/

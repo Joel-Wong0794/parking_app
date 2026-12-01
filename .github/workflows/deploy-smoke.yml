@@ -1,0 +1,63 @@
+# Continuous deployment is done by Vercel's Git integration: every pull request gets a preview deployment
+# and every merge to main deploys to production. This workflow checks each finished deployment with
+# scripts/smoke.ts, so a deployment that builds but does not work (missing environment variables, broken
+# API function, data.gov.sg unreachable) is reported straight away.
+#
+# Triggers:
+#   - repository_dispatch from Vercel (vercel.deployment.success), sent for previews and production.
+#     GitHub only runs this trigger from the default branch, so it starts working once this file is on main.
+#   - deployment_status, for projects where Vercel also creates GitHub Deployments.
+#   - Manual: Actions → Deploy smoke test → Run workflow, with any deployment URL.
+#
+# Optional secret VERCEL_AUTOMATION_BYPASS_SECRET (Vercel → Project → Settings → Deployment Protection →
+# Protection Bypass for Automation) lets the test reach previews protected by Vercel Authentication.
+name: Deploy smoke test
+
+on:
+  repository_dispatch:
+    types: [vercel.deployment.success]
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Deployment URL to test, e.g. https://sg-parking-app.vercel.app
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test deployment
+    if: >-
+      github.event_name != 'deployment_status' ||
+      github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEPLOY_URL: >-
+        ${{ github.event.inputs.url ||
+            github.event.client_payload.url ||
+            github.event.deployment_status.environment_url }}
+      DEPLOY_ENV: >-
+        ${{ github.event.client_payload.environment ||
+            github.event.deployment.environment || 'manual' }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Test with the scripts from the deployed commit when the event says which one it was.
+          ref: ${{ github.event.client_payload.git.sha || github.event.deployment.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Smoke test ${{ env.DEPLOY_ENV }}
+        run: |
+          case "$DEPLOY_URL" in
+            http*) url="$DEPLOY_URL" ;;
+            *) url="https://$DEPLOY_URL" ;; # Vercel sends bare hostnames
+          esac
+          echo "Testing $url ($DEPLOY_ENV)" >> "$GITHUB_STEP_SUMMARY"
+          npm run smoke -- "$url"

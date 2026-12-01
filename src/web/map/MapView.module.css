@@ -1,0 +1,16 @@
+.wrap {
+  position: absolute;
+  inset: 0;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.recentre {
+  position: absolute;
+  right: var(--space-3);
+  bottom: calc(var(--space-6) + var(--space-3));
+  z-index: 500;
+}

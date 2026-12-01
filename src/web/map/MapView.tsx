@@ -1,0 +1,231 @@
+import L from 'leaflet';
+import { useEffect, useRef, useState } from 'react';
+import type { LatLng } from '../../shared/domain/geo';
+import { STATUS_LABEL } from '../../shared/domain/status';
+import { formatAddress } from '../format';
+import { CrosshairIcon } from '../icons';
+import type { ResultRow } from '../results/useCarparkResults';
+import type { GeoFix } from '../search/useGeolocation';
+import { gridCluster } from './cluster';
+import './map.css';
+import styles from './MapView.module.css';
+
+type Props = {
+  destination: LatLng | null;
+  origin: GeoFix | null;
+  /** Main results first (best first), then unavailable ones. */
+  rows: ResultRow[];
+  selectedId: string | null;
+  hoveredId: string | null;
+  /** False while hidden behind the list on phones; Leaflet must re-measure when shown. */
+  active: boolean;
+  onSelect: (id: string) => void;
+  onLocate?: () => void;
+};
+
+const SINGAPORE_CENTER: L.LatLngTuple = [1.3521, 103.8198];
+const MAX_BOUNDS = L.latLngBounds([1.13, 103.55], [1.5, 104.15]);
+const ATTRIBUTION =
+  '<img src="https://www.onemap.gov.sg/web-assets/images/logo/om_logo.png" style="height:20px;width:20px;" alt=""/>&nbsp;<a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a>&nbsp;&copy;&nbsp;contributors&nbsp;&#124;&nbsp;<a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">Singapore Land Authority</a>';
+const CLUSTER_WHEN_MORE_THAN = 40;
+const CLUSTER_CELL_PX = 60;
+const NO_CLUSTER_FROM_ZOOM = 17;
+const ACCURACY_CAP_M = 500;
+const ORIGIN_BLUE = '#0b5fff';
+
+const tileUrl = (dark: boolean) =>
+  `https://www.onemap.gov.sg/maps/tiles/${dark ? 'Night' : 'Default'}/{z}/{x}/{y}.png`;
+
+// Pin HTML only ever contains numbers and fixed status keys, never user or provider text.
+const pinIcon = (row: ResultRow, highlighted: boolean) =>
+  L.divIcon({
+    className: 'pw-pin-anchor',
+    html: `<span class="pw-pin" data-status="${row.status}"${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`,
+    iconSize: [44, 26],
+    iconAnchor: [22, 13],
+  });
+
+const clusterIcon = (count: number) =>
+  L.divIcon({
+    className: 'pw-pin-anchor',
+    html: `<span class="pw-cluster">${count}</span>`,
+    iconSize: [36, 36],
+  });
+
+const destinationIcon = L.divIcon({
+  className: 'pw-pin-anchor',
+  html: '<span class="pw-destination"></span>',
+  iconSize: [24, 24],
+  iconAnchor: [12, 24],
+});
+
+/** OneMap base map with status pins. Supplementary: everything shown here is also in the list. */
+export function MapView({
+  destination,
+  origin,
+  rows,
+  selectedId,
+  hoveredId,
+  active,
+  onSelect,
+  onLocate,
+}: Props) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const pinsRef = useRef<L.LayerGroup | null>(null);
+  const placesRef = useRef<L.LayerGroup | null>(null);
+  const fittedFor = useRef<string | null>(null);
+  const [zoom, setZoom] = useState(12);
+
+  // Create the map once.
+  useEffect(() => {
+    const map = L.map(containerRef.current!, {
+      center: SINGAPORE_CENTER,
+      zoom: 12,
+      minZoom: 11,
+      maxZoom: 19,
+      maxBounds: MAX_BOUNDS,
+      maxBoundsViscosity: 1,
+    });
+    map.attributionControl.setPrefix(false);
+    const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+    const tiles = L.tileLayer(tileUrl(darkScheme.matches), {
+      minZoom: 11,
+      maxZoom: 19,
+      detectRetina: true,
+      attribution: ATTRIBUTION,
+    }).addTo(map);
+    const onSchemeChange = () => tiles.setUrl(tileUrl(darkScheme.matches));
+    darkScheme.addEventListener('change', onSchemeChange);
+    pinsRef.current = L.layerGroup().addTo(map);
+    placesRef.current = L.layerGroup().addTo(map);
+    map.on('zoomend', () => setZoom(map.getZoom()));
+    mapRef.current = map;
+    return () => {
+      darkScheme.removeEventListener('change', onSchemeChange);
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // Carpark pins, clustered when crowded.
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = pinsRef.current;
+    if (!map || !layer) return;
+    layer.clearLayers();
+
+    const addPin = (row: ResultRow) => {
+      const highlighted = row.id === selectedId || row.id === hoveredId;
+      const lots = row.lots ? `${row.lots.available} lots free` : 'lots unavailable';
+      L.marker([row.lat, row.lng], {
+        icon: pinIcon(row, highlighted),
+        title: `${formatAddress(row.address)}: ${STATUS_LABEL[row.status]}, ${lots}`,
+        zIndexOffset: highlighted ? 1000 : 0,
+        riseOnHover: true,
+      })
+        .on('click', () => onSelect(row.id))
+        .addTo(layer);
+    };
+
+    if (rows.length <= CLUSTER_WHEN_MORE_THAN || zoom >= NO_CLUSTER_FROM_ZOOM) {
+      rows.forEach(addPin);
+      return;
+    }
+    const points = rows.map((row) => ({ ...map.project([row.lat, row.lng], zoom), item: row }));
+    for (const cluster of gridCluster(points, CLUSTER_CELL_PX)) {
+      if (cluster.items.length === 1 || cluster.items.some((row) => row.id === selectedId)) {
+        cluster.items.forEach(addPin);
+        continue;
+      }
+      const bounds = L.latLngBounds(cluster.items.map((row) => [row.lat, row.lng] as L.LatLngTuple));
+      L.marker(map.unproject([cluster.x, cluster.y], zoom), {
+        icon: clusterIcon(cluster.items.length),
+        title: `${cluster.items.length} carparks. Select to zoom in.`,
+      })
+        .on('click', () => map.fitBounds(bounds, { padding: [48, 48] }))
+        .addTo(layer);
+    }
+  }, [rows, selectedId, hoveredId, zoom, onSelect]);
+
+  // Origin (blue dot with accuracy circle) and destination (dark pin). Both can show at once.
+  useEffect(() => {
+    const layer = placesRef.current;
+    if (!layer) return;
+    layer.clearLayers();
+    if (origin) {
+      const at: L.LatLngTuple = [origin.lat, origin.lng];
+      const radius = Math.min(origin.accuracy, ACCURACY_CAP_M);
+      L.circle(at, {
+        radius,
+        stroke: false,
+        fillColor: ORIGIN_BLUE,
+        fillOpacity: 0.12,
+        interactive: false,
+      }).addTo(layer);
+      L.circleMarker(at, {
+        radius: 7,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: ORIGIN_BLUE,
+        fillOpacity: 1,
+        interactive: false,
+      }).addTo(layer);
+    }
+    if (destination) {
+      L.marker([destination.lat, destination.lng], {
+        icon: destinationIcon,
+        title: 'Destination',
+        interactive: false,
+        keyboard: false,
+      }).addTo(layer);
+    }
+  }, [origin, destination]);
+
+  // Re-measure when shown (phones hide the map behind the list).
+  useEffect(() => {
+    if (active) mapRef.current?.invalidateSize();
+  }, [active]);
+
+  // Fit the destination plus the top 5 results once per search, when the map is visible.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !destination || !active) return;
+    const key = `${destination.lat},${destination.lng}`;
+    if (fittedFor.current === key) return;
+    if (rows.length === 0) {
+      map.setView([destination.lat, destination.lng], 16);
+      return;
+    }
+    fittedFor.current = key;
+    const points: L.LatLngTuple[] = [
+      [destination.lat, destination.lng],
+      ...rows.slice(0, 5).map((r): L.LatLngTuple => [r.lat, r.lng]),
+    ];
+    map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 17 });
+  }, [destination, rows, active]);
+
+  // Bring the selected carpark into view.
+  useEffect(() => {
+    const map = mapRef.current;
+    const row = rows.find((r) => r.id === selectedId);
+    if (!map || !row || !active) return;
+    if (!map.getBounds().pad(-0.1).contains([row.lat, row.lng])) map.panTo([row.lat, row.lng]);
+  }, [selectedId, rows, active]);
+
+  return (
+    <div className={styles.wrap}>
+      <div ref={containerRef} className={styles.map} role="region" aria-label="Map of nearby carparks" />
+      {onLocate && (
+        <button
+          type="button"
+          className={`btn btn-icon ${styles.recentre}`}
+          onClick={onLocate}
+          aria-label="Recentre on me"
+        >
+          <CrosshairIcon />
+        </button>
+      )}
+    </div>
+  );
+}

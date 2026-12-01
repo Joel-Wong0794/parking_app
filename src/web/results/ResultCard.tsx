@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'react';
+import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/geo';
+import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
+import { formatSgClock, parseSgTimestamp } from '../../shared/domain/sg-time';
+import { directionsUrl, formatAddress, formatAgo, formatDistance, formatPrice, wazeUrl } from '../format';
+import styles from './Results.module.css';
+import { StatusBadge } from './StatusBadge';
+import type { ResultRow } from './useCarparkResults';
+
+type Props = {
+  row: ResultRow;
+  rank: number | null;
+  hours: number;
+  origin: LatLng | null;
+  selected: boolean;
+  onHover: (id: string | null) => void;
+  onShowOnMap: (id: string) => void;
+};
+
+const BASIS_NOTE = {
+  free: 'Free parking applies for this visit.',
+  standard: 'Standard HDB rate.',
+  central: 'Central-area rate applies for part of this visit.',
+  night: 'Night parking cap applies.',
+} as const;
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function ResultCard({ row, rank, hours, origin, selected, onHover, onShowOnMap }: Props) {
+  const [open, setOpen] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const detailsId = `details-${row.id}`;
+  const delta = useLotsChange(row.available);
+  const updated = row.lots ? parseSgTimestamp(row.lots.updatedAt) : null;
+  const caveats = row.cost.kind === 'priced' ? row.cost.caveats : [];
+
+  // Escape closes Details and returns focus to its toggle (listener only while open).
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !articleRef.current?.contains(document.activeElement)) return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  // Opening Details reveals its first rows by scrolling only the results list, without moving focus.
+  useEffect(() => {
+    if (open)
+      document
+        .getElementById(detailsId)
+        ?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [open, detailsId]);
+
+  useEffect(() => {
+    if (selected)
+      articleRef.current?.scrollIntoView({
+        block: 'nearest',
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
+  }, [selected]);
+
+  return (
+    <article
+      ref={articleRef}
+      className={styles.card}
+      data-selected={selected || undefined}
+      aria-labelledby={`title-${row.id}`}
+      onMouseEnter={() => onHover(row.id)}
+      onMouseLeave={() => onHover(null)}
+    >
+      <header className={styles.cardHeader}>
+        <h3 id={`title-${row.id}`} className={styles.cardTitle}>
+          {rank !== null && <span className={styles.rank}>#{rank}</span>}
+          {formatAddress(row.address)}
+        </h3>
+        <StatusBadge status={row.status} />
+      </header>
+
+      <div className={styles.metrics}>
+        <div>
+          <p
+            className={`${styles.big} tabular`}
+            data-free={(row.cost.kind === 'priced' && row.cost.cents === 0) || undefined}
+          >
+            {row.cost.kind === 'priced' ? formatPrice(row.cost.cents) : 'Not allowed'}
+          </p>
+          <p className={styles.sub}>
+            {row.cost.kind === 'priced' ? `Estimated · ${hours}h` : row.cost.reason}
+          </p>
+        </div>
+        <div>
+          <p className={`${styles.big} tabular`}>
+            {row.lots ? row.lots.available : '—'}
+            {delta !== null && (
+              <span className={styles.delta} data-direction={delta > 0 ? 'up' : 'down'}>
+                {delta > 0 ? '↑' : '↓'}
+                {Math.abs(delta)}
+              </span>
+            )}
+          </p>
+          <p className={`${styles.sub} tabular`}>
+            {row.lots ? `lots free / ${row.lots.total}` : 'Lots unavailable'}
+          </p>
+          {updated && <p className={styles.sub}>{formatAgo(updated, new Date())}</p>}
+        </div>
+        <div>
+          <p className={`${styles.big} tabular`}>{walkMinutes(row.distanceM)} min</p>
+          <p className={styles.sub}>approx. walk</p>
+          <p className={`${styles.sub} tabular`}>{formatDistance(row.distanceM)}</p>
+        </div>
+      </div>
+
+      {row.lots && row.lots.total > 0 && (
+        <div className={styles.bar} data-status={row.status} aria-hidden="true">
+          <span
+            style={{
+              width: `${Math.min(100, ((row.lots.total - row.lots.available) / row.lots.total) * 100)}%`,
+            }}
+          />
+        </div>
+      )}
+
+      <ul className={styles.notes}>
+        {row.gantryHeight !== null && <li>Height limit {row.gantryHeight} m</li>}
+        {origin && <li>{formatDistance(distanceMeters(origin, row))} from you</li>}
+        {caveats.length > 0 && <li className={styles.caveat}>Check pricing in Details</li>}
+      </ul>
+
+      <div className={styles.actions}>
+        <a className="btn btn-primary" href={directionsUrl(row)} target="_blank" rel="noopener noreferrer">
+          Directions
+        </a>
+        <button
+          ref={toggleRef}
+          type="button"
+          className="btn"
+          aria-expanded={open}
+          aria-controls={detailsId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          Details
+        </button>
+      </div>
+
+      <div id={detailsId} className={styles.details} hidden={!open}>
+        <dl>
+          <Row term="Address" value={formatAddress(row.address)} />
+          <Row term="Carpark number" value={row.id} />
+          <Row term="Type" value={formatAddress(row.type)} />
+          <Row term="Parking system" value={formatAddress(row.system)} />
+          <Row term="Short-term parking" value={describeShortTermHours(row.shortTerm)} />
+          <Row term="Free parking" value={describeFreeParking(row.freeParking)} />
+          <Row term="Night parking" value={row.nightParking ? 'Yes' : 'No'} />
+          <Row
+            term="Height limit"
+            value={row.gantryHeight !== null ? `${row.gantryHeight} m` : 'Not recorded'}
+          />
+          <Row term="Total car lots" value={row.lots ? String(row.lots.total) : 'Not available'} />
+          <Row term="Decks" value={row.decks > 0 ? String(row.decks) : 'Not recorded'} />
+          <Row term="Basement" value={row.basement ? 'Yes' : 'No'} />
+          <Row term="Lots updated" value={updated ? formatSgClock(updated) : 'Not available'} />
+        </dl>
+        <div className={styles.pricing}>
+          <p>Price is an estimate based on standard HDB rates.</p>
+          {row.cost.kind === 'priced' && <p>{BASIS_NOTE[row.cost.basis]}</p>}
+          {caveats.map((caveat) => (
+            <p key={caveat} className={styles.caveat}>
+              {caveat}
+            </p>
+          ))}
+        </div>
+        <div className={styles.actions}>
+          <a className="btn" href={wazeUrl(row)} target="_blank" rel="noopener noreferrer">
+            Open in Waze
+          </a>
+          <button type="button" className="btn" onClick={() => onShowOnMap(row.id)}>
+            Show on map
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Row({ term, value }: { term: string; value: string }) {
+  return (
+    <div className={styles.row}>
+      <dt>{term}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+/** Shows ↑/↓ with the change for 10 seconds when lots free moves by 5 or more between refreshes. */
+function useLotsChange(available: number | null): number | null {
+  const previous = useRef(available);
+  const [delta, setDelta] = useState<number | null>(null);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = available;
+    if (available === null || before === null || Math.abs(available - before) < 5) return;
+    setDelta(available - before);
+    const timer = setTimeout(() => setDelta(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [available]);
+  return delta;
+}

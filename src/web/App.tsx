@@ -1,0 +1,211 @@
+import { useCallback, useMemo, useState } from 'react';
+import type { Place } from '../shared/api-schemas';
+import { roundCoord } from '../shared/domain/geo';
+import { formatSgClock } from '../shared/domain/sg-time';
+import { fetchAddressLabel } from './api';
+import styles from './App.module.css';
+import { APP_NAME } from './brand';
+import { Filters } from './filters/Filters';
+import { ListIcon, MapIcon, RefreshIcon } from './icons';
+import { MapView } from './map/MapView';
+import { ResultList, ResultSkeletons } from './results/ResultList';
+import { useAnnouncement } from './results/useAnnouncement';
+import { useCarparkResults } from './results/useCarparkResults';
+import { QUICK_PICKS } from './search/quick-picks';
+import { SearchBar } from './search/SearchBar';
+import { useGeolocation, type GeoFix } from './search/useGeolocation';
+import { useMediaQuery } from './useMediaQuery';
+import { useSearchState } from './useSearchState';
+
+type View = 'list' | 'map';
+
+export function App() {
+  const [state, update] = useSearchState();
+  const [origin, setOrigin] = useState<GeoFix | null>(null);
+  const [view, setView] = useState<View>('list');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const { supported: canLocate, locating, error: locationError, locate, clearError } = useGeolocation();
+  const results = useCarparkResults(state);
+  const announcement = useAnnouncement(results.dataUpdatedAt);
+  const { destination } = state;
+
+  const selectPlace = useCallback(
+    (place: Place) => {
+      clearError();
+      setSelectedId(null);
+      update({ destination: { lat: place.lat, lng: place.lng, label: place.label, source: 'search' } });
+    },
+    [clearError, update],
+  );
+
+  const locateMe = useCallback(async () => {
+    const fix = await locate();
+    if (!fix) return;
+    setOrigin(fix);
+    setSelectedId(null);
+    const point = { lat: roundCoord(fix.lat), lng: roundCoord(fix.lng) };
+    update({ destination: { ...point, label: 'Current location', source: 'location' } });
+    try {
+      const { label } = await fetchAddressLabel(point);
+      if (label) update({ destination: { ...point, label, source: 'location' } });
+    } catch {
+      // Keep the "Current location" label.
+    }
+  }, [locate, update]);
+
+  const selectFromMap = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      if (isPhone) setView('list');
+    },
+    [isPhone],
+  );
+
+  const showOnMap = useCallback((id: string) => {
+    setSelectedId(id);
+    setView('map');
+  }, []);
+
+  const mapRows = useMemo(
+    () => (results.ranked ? [...results.ranked.main, ...results.ranked.unavailable] : []),
+    [results.ranked],
+  );
+  const fetchedAt = results.availability ? new Date(results.availability.fetchedAt) : null;
+
+  return (
+    <div className={styles.app} data-view={view}>
+      <header className={styles.header}>
+        <h1 className={styles.brand}>{APP_NAME}</h1>
+        {fetchedAt && (
+          <div className={styles.updated}>
+            <span className="tabular">Updated {formatSgClock(fetchedAt)}</span>
+            <button
+              type="button"
+              className="btn btn-icon"
+              aria-label="Refresh availability"
+              onClick={() => results.refetch()}
+            >
+              <RefreshIcon />
+            </button>
+          </div>
+        )}
+      </header>
+
+      <div className={styles.layout}>
+        <section className={styles.panel} aria-label="Search and results">
+          <div className={styles.controls}>
+            <SearchBar
+              key={destination?.label ?? ''}
+              initialText={destination?.label ?? ''}
+              usingLocation={destination?.source === 'location'}
+              locationSupported={canLocate}
+              locating={locating}
+              onSelectPlace={selectPlace}
+              onUseLocation={locateMe}
+            />
+            {locationError && (
+              <p className={styles.notice} role="alert">
+                {locationError}
+              </p>
+            )}
+            <Filters state={state} onChange={update} />
+          </div>
+
+          {/* The results list is its own scroll area, so it must be reachable and scrollable by keyboard. */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <div className={styles.results} tabIndex={0} role="region" aria-label="Results">
+            {results.availability?.stale && fetchedAt && (
+              <p className={styles.banner} data-tone="warn" role="status">
+                Live data is delayed. Showing figures from {formatSgClock(fetchedAt)}.
+              </p>
+            )}
+            {results.error && (
+              <div className={styles.banner} data-tone="error" role="alert">
+                <p>Can't load availability. Try again.</p>
+                <button type="button" className="btn" onClick={() => results.refetch()}>
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {!destination && (
+              <div className={styles.intro}>
+                <p>Enter where you're going to see nearby carparks.</p>
+                <h2 className={styles.introHeading}>Try a destination</h2>
+                <ul className={styles.picks}>
+                  {QUICK_PICKS.map((place) => (
+                    <li key={place.label}>
+                      <button type="button" className={styles.pick} onClick={() => selectPlace(place)}>
+                        {place.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {results.isLoading && (
+              <>
+                <p className="visually-hidden">Loading carparks</p>
+                <ResultSkeletons />
+              </>
+            )}
+
+            {destination && results.ranked && (
+              <>
+                {results.showingOlderQuery && (
+                  <p className={styles.notice}>
+                    Showing the last successful results. They may not match your latest search or filters.
+                  </p>
+                )}
+                <ResultList
+                  main={results.ranked.main}
+                  unavailable={results.ranked.unavailable}
+                  radius={state.radius}
+                  hours={state.hours}
+                  sort={state.sort}
+                  origin={origin}
+                  selectedId={selectedId}
+                  dimmed={results.isRefreshing}
+                  onWiden={() => update({ radius: 2000 })}
+                  onHover={setHoveredId}
+                  onShowOnMap={showOnMap}
+                />
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className={styles.mapPane} aria-label="Map">
+          <MapView
+            destination={destination}
+            origin={origin}
+            rows={mapRows}
+            selectedId={selectedId}
+            hoveredId={hoveredId}
+            active={!isPhone || view === 'map'}
+            onSelect={selectFromMap}
+            onLocate={canLocate ? locateMe : undefined}
+          />
+        </section>
+      </div>
+
+      <nav className={styles.tabbar} aria-label="View">
+        <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+          <ListIcon />
+          List
+        </button>
+        <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>
+          <MapIcon />
+          Map
+        </button>
+      </nav>
+
+      <div className="visually-hidden" aria-live="polite">
+        {announcement}
+      </div>
+    </div>
+  );
+}

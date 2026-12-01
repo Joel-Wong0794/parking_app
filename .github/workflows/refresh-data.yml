@@ -1,0 +1,52 @@
+# Monthly: rebuild data/carparks.json from data.gov.sg and open a pull request if any carpark changed.
+# A person reviews and merges it. Requires "Allow GitHub Actions to create and approve pull requests"
+# (Settings → Actions → General).
+name: Refresh carpark data
+
+on:
+  schedule:
+    - cron: '0 1 1 * *' # 1st of each month, 9:00 am Singapore time
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # to start CI on the data branch (see the last step)
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run data:carparks
+      - name: Open a pull request when carparks changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Lines starting with "    {" are carpark records; the header line only holds the retrieval time.
+          added=$(git diff -U0 -- data/carparks.json | grep -cE '^\+    \{' || true)
+          removed=$(git diff -U0 -- data/carparks.json | grep -cE '^-    \{' || true)
+          if [ "$added" -eq 0 ] && [ "$removed" -eq 0 ]; then
+            echo "No carpark changes."
+            exit 0
+          fi
+          branch="data/carparks-$(date +%Y-%m)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add data/carparks.json
+          git commit -m "data: refresh HDB carpark information"
+          git push --force -u origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "data: refresh HDB carpark information ($(date +%Y-%m))" \
+            --body "Automated monthly refresh. Changed or new records: $added. Changed or removed records: $removed. Review the diff, then merge." \
+            || echo "A pull request for $branch already exists."
+          # This pull request was opened with GITHUB_TOKEN, which does not trigger CI. Start CI on the
+          # branch directly so the required checks report and the pull request can be merged.
+          gh workflow run ci.yml --ref "$branch"
