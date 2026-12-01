@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import type { CostEstimate } from './pricing.js';
+import { rankCarparks, type Rankable } from './ranking.js';
+import type { Status } from './status.js';
+
+const priced = (cents: number): CostEstimate => ({ kind: 'priced', cents, basis: 'standard', caveats: [] });
+
+function item(id: string, overrides: Partial<Rankable> = {}): Rankable & { id: string } {
+  return {
+    id,
+    distanceM: 500,
+    status: 'plenty' as Status,
+    available: 50,
+    cost: priced(240),
+    nightParking: true,
+    ...overrides,
+  };
+}
+
+const ids = (list: { id: string }[]) => list.map((x) => x.id);
+const defaults = { hideFull: true, freeOnly: false, nightOnly: false };
+
+describe('rankCarparks', () => {
+  it('sorts best value by cost, then distance, then lots free', () => {
+    const items = [
+      item('far-cheap', { cost: priced(120), distanceM: 900 }),
+      item('near-pricey', { cost: priced(240), distanceM: 100 }),
+      item('near-cheap-few', { cost: priced(120), distanceM: 300, available: 10 }),
+      item('near-cheap-many', { cost: priced(120), distanceM: 300, available: 90 }),
+    ];
+    expect(ids(rankCarparks(items, 'best-value', defaults).main)).toEqual([
+      'near-cheap-many',
+      'near-cheap-few',
+      'far-cheap',
+      'near-pricey',
+    ]);
+  });
+
+  it('moves full, unknown and not-allowed carparks to the unavailable group', () => {
+    const items = [
+      item('ok'),
+      item('full', { status: 'full', available: 0 }),
+      item('unknown', { status: 'unknown', available: null }),
+      item('season', { cost: { kind: 'not-allowed', reason: 'Season parking only' } }),
+    ];
+    const result = rankCarparks(items, 'best-value', defaults);
+    expect(ids(result.main)).toEqual(['ok']);
+    expect(ids(result.unavailable).sort()).toEqual(['full', 'season', 'unknown']);
+  });
+
+  it('keeps full carparks in the main list when "Hide full" is off', () => {
+    const items = [item('ok'), item('full', { status: 'full', available: 0 })];
+    expect(ids(rankCarparks(items, 'most-space', { ...defaults, hideFull: false }).main)).toEqual(['ok', 'full']);
+  });
+
+  it('applies free-only and night-parking filters', () => {
+    const items = [item('free', { cost: priced(0) }), item('paid'), item('free-no-night', { cost: priced(0), nightParking: false })];
+    expect(ids(rankCarparks(items, 'closest', { ...defaults, freeOnly: true, nightOnly: true }).main)).toEqual(['free']);
+  });
+
+  it('sorts by distance for closest', () => {
+    const items = [item('b', { distanceM: 800 }), item('a', { distanceM: 200 })];
+    expect(ids(rankCarparks(items, 'closest', defaults).main)).toEqual(['a', 'b']);
+  });
+});
