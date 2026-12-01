@@ -31,7 +31,11 @@
 .sheet {
   width: 100%;
   max-width: 480px;
-  max-height: 90dvh;
+  /* 90% of the layout viewport as well: on some phones dvh resolves taller than the visible area, which
+     pushed "Done" below the screen on a 320 × 568 phone. The sheet scrolls inside itself instead. */
+  max-height: min(90dvh, 90%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: auto auto 0;
   padding: 0;
   background: var(--surface);
