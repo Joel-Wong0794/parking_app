@@ -48,7 +48,7 @@ jobs:
         with:
           # Test with the scripts from the deployed commit when the event says which one it was.
           ref: ${{ github.event.client_payload.git.sha || github.event.deployment.sha || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
