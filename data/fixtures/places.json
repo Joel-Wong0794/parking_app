@@ -1,0 +1,8 @@
+[
+  { "label": "Ang Mo Kio Hub", "address": "53 Ang Mo Kio Avenue 3", "postal": "569933", "lat": 1.3693, "lng": 103.8484 },
+  { "label": "Bishan MRT Station", "address": "200 Bishan Road", "postal": "579827", "lat": 1.3511, "lng": 103.8485 },
+  { "label": "Tampines MRT Station", "address": "20 Tampines Central 1", "postal": "529538", "lat": 1.3534, "lng": 103.9452 },
+  { "label": "Toa Payoh Hub", "address": "480 Lorong 6 Toa Payoh", "postal": "310480", "lat": 1.3326, "lng": 103.8478 },
+  { "label": "Bugis Junction", "address": "200 Victoria Street", "postal": "188021", "lat": 1.2994, "lng": 103.8555 },
+  { "label": "Jurong East MRT Station", "address": "10 Jurong East Street 12", "postal": "609690", "lat": 1.3332, "lng": 103.7423 }
+]
