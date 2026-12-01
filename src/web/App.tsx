@@ -3,6 +3,8 @@ import type { Place } from '../shared/api-schemas';
 import { roundCoord } from '../shared/domain/geo';
 import { formatSgClock } from '../shared/domain/sg-time';
 import { fetchAddressLabel } from './api';
+import { formatRadius } from './format';
+import type { Coverage, MapArea } from './map/area';
 import styles from './App.module.css';
 import { APP_NAME } from './brand';
 import { Filters } from './filters/Filters';
@@ -15,9 +17,10 @@ import { QUICK_PICKS } from './search/quick-picks';
 import { SearchBar } from './search/SearchBar';
 import { useGeolocation, type GeoFix } from './search/useGeolocation';
 import { useMediaQuery } from './useMediaQuery';
-import { useSearchState } from './useSearchState';
+import { useSearchState, type Destination } from './useSearchState';
 
 type View = 'list' | 'map';
+type AreaChoice = { area: MapArea; destination: Destination | null; radius: number };
 
 export function App() {
   const [state, update] = useSearchState();
@@ -25,11 +28,29 @@ export function App() {
   const [view, setView] = useState<View>('list');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const { destination } = state;
+  // A map area the user chose to search. It belongs to the destination and radius it was chosen
+  // with, so a new search, a radius change or the back button returns to "around the destination".
+  const [areaChoice, setAreaChoice] = useState<AreaChoice | null>(null);
+  const area =
+    areaChoice?.destination === destination && areaChoice.radius === state.radius ? areaChoice.area : null;
   const isPhone = useMediaQuery('(max-width: 767px)');
   const { supported: canLocate, locating, error: locationError, locate, clearError } = useGeolocation();
-  const results = useCarparkResults(state);
+  const results = useCarparkResults(state, area);
   const announcement = useAnnouncement(results.dataUpdatedAt);
-  const { destination } = state;
+
+  const coverage = useMemo<Coverage | null>(
+    () => (area ? { area } : destination ? { center: destination, radius: state.radius } : null),
+    [area, destination, state.radius],
+  );
+
+  const searchArea = useCallback(
+    (next: MapArea) => {
+      setSelectedId(null);
+      setAreaChoice({ area: next, destination, radius: state.radius });
+    },
+    [destination, state.radius],
+  );
 
   const selectPlace = useCallback(
     (place: Place) => {
@@ -160,10 +181,22 @@ export function App() {
                     Showing the last successful results. They may not match your latest search or filters.
                   </p>
                 )}
+                {area && (
+                  <div className={styles.notice}>
+                    <p>
+                      Showing every carpark in the map area you chose. Walking distances are from your
+                      destination.
+                    </p>
+                    <button type="button" className="btn" onClick={() => setAreaChoice(null)}>
+                      Back to {formatRadius(state.radius)} around destination
+                    </button>
+                  </div>
+                )}
                 <ResultList
                   main={results.ranked.main}
                   unavailable={results.ranked.unavailable}
                   radius={state.radius}
+                  inMapArea={area !== null}
                   hours={state.hours}
                   sort={state.sort}
                   origin={origin}
@@ -185,8 +218,10 @@ export function App() {
             rows={mapRows}
             selectedId={selectedId}
             hoveredId={hoveredId}
+            coverage={coverage}
             active={!isPhone || view === 'map'}
             onSelect={selectFromMap}
+            onSearchArea={searchArea}
             onLocate={canLocate ? locateMe : undefined}
           />
         </section>

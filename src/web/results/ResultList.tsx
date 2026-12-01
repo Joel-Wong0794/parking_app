@@ -9,6 +9,8 @@ type Props = {
   main: ResultRow[];
   unavailable: ResultRow[];
   radius: number;
+  /** Results come from a map area the user chose, not from the radius around the destination. */
+  inMapArea: boolean;
   hours: number;
   sort: SortKey;
   origin: LatLng | null;
@@ -22,8 +24,9 @@ type Props = {
 const WIDEST = 2000;
 
 export function ResultList(props: Props) {
-  const { main, unavailable, radius, hours, sort, origin, selectedId, dimmed, onWiden } = props;
-  const within = formatRadius(radius);
+  const { main, unavailable, radius, inMapArea, hours, sort, origin, selectedId, dimmed, onWiden } = props;
+  const within = inMapArea ? 'in this map area' : `within ${formatRadius(radius)}`;
+  const canWiden = !inMapArea && radius < WIDEST;
   const total = main.length + unavailable.length;
   const allFull =
     main.length === 0 && unavailable.length > 0 && unavailable.every((row) => row.status === 'full');
@@ -47,8 +50,8 @@ export function ResultList(props: Props) {
     <div className={styles.list} data-dimmed={dimmed || undefined}>
       {total === 0 ? (
         <div className={styles.empty}>
-          <p>No carparks found within {within}.</p>
-          {radius < WIDEST && (
+          <p>No carparks found {within}.</p>
+          {canWiden && (
             <button type="button" className="btn" onClick={onWiden}>
               Search {formatRadius(WIDEST)}
             </button>
@@ -57,15 +60,15 @@ export function ResultList(props: Props) {
       ) : (
         !allFull && (
           <p className={styles.count}>
-            {main.length} {main.length === 1 ? 'carpark' : 'carparks'} within {within}
+            {main.length} {main.length === 1 ? 'carpark' : 'carparks'} {within}
           </p>
         )
       )}
 
       {allFull && (
         <div className={styles.empty}>
-          <p>Every carpark within {within} is full right now.</p>
-          {radius < WIDEST && (
+          <p>Every carpark {within} is full right now.</p>
+          {canWiden && (
             <button type="button" className="btn" onClick={onWiden}>
               {widenLabel}
             </button>

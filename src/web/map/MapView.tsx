@@ -6,6 +6,7 @@ import { formatAddress } from '../format';
 import { CrosshairIcon } from '../icons';
 import type { ResultRow } from '../results/useCarparkResults';
 import type { GeoFix } from '../search/useGeolocation';
+import { canSearchArea, coversView, type Coverage, type MapArea } from './area';
 import { gridCluster } from './cluster';
 import './map.css';
 import styles from './MapView.module.css';
@@ -17,11 +18,21 @@ type Props = {
   rows: ResultRow[];
   selectedId: string | null;
   hoveredId: string | null;
+  /** What the current results cover. The area button appears when the view goes beyond it. */
+  coverage: Coverage | null;
   /** False while hidden behind the list on phones; Leaflet must re-measure when shown. */
   active: boolean;
   onSelect: (id: string) => void;
+  onSearchArea: (area: MapArea) => void;
   onLocate?: () => void;
 };
+
+const toArea = (bounds: L.LatLngBounds): MapArea => ({
+  south: bounds.getSouth(),
+  west: bounds.getWest(),
+  north: bounds.getNorth(),
+  east: bounds.getEast(),
+});
 
 const SINGAPORE_CENTER: L.LatLngTuple = [1.3521, 103.8198];
 const MAX_BOUNDS = L.latLngBounds([1.13, 103.55], [1.5, 104.15]);
@@ -66,8 +77,10 @@ export function MapView({
   rows,
   selectedId,
   hoveredId,
+  coverage,
   active,
   onSelect,
+  onSearchArea,
   onLocate,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -76,6 +89,7 @@ export function MapView({
   const placesRef = useRef<L.LayerGroup | null>(null);
   const fittedFor = useRef<string | null>(null);
   const [zoom, setZoom] = useState(12);
+  const [view, setView] = useState<MapArea | null>(null);
 
   // Create the map once.
   useEffect(() => {
@@ -100,6 +114,7 @@ export function MapView({
     pinsRef.current = L.layerGroup().addTo(map);
     placesRef.current = L.layerGroup().addTo(map);
     map.on('zoomend', () => setZoom(map.getZoom()));
+    map.on('moveend', () => setView(toArea(map.getBounds())));
     mapRef.current = map;
     return () => {
       darkScheme.removeEventListener('change', onSchemeChange);
@@ -213,9 +228,22 @@ export function MapView({
     if (!map.getBounds().pad(-0.1).contains([row.lat, row.lng])) map.panTo([row.lat, row.lng]);
   }, [selectedId, rows, active]);
 
+  const showAreaButton = active && view !== null && coverage !== null && !coversView(coverage, view);
+  const areaSearchable = view !== null && canSearchArea(view);
+
   return (
     <div className={styles.wrap}>
       <div ref={containerRef} className={styles.map} role="region" aria-label="Map of nearby carparks" />
+      {showAreaButton && (
+        <button
+          type="button"
+          className={`btn ${styles.searchArea}`}
+          disabled={!areaSearchable}
+          onClick={() => onSearchArea(view)}
+        >
+          {areaSearchable ? 'Show carparks in this area' : 'Zoom in to show carparks here'}
+        </button>
+      )}
       {onLocate && (
         <button
           type="button"
