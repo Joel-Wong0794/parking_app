@@ -31,11 +31,7 @@
 .sheet {
   width: 100%;
   max-width: 480px;
-  /* 90% of the layout viewport as well: on some phones dvh resolves taller than the visible area, which
-     pushed "Done" below the screen on a 320 × 568 phone. The sheet scrolls inside itself instead. */
-  max-height: min(90dvh, 90%);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  max-height: 90dvh;
   margin: auto auto 0;
   padding: 0;
   background: var(--surface);
@@ -57,6 +53,9 @@
 
 .form {
   display: grid;
+  /* minmax(0, …): without it a wide control (the date and time picker is ~360 px on some phones) sets
+     the column width, the sheet grows wider than a 320 px screen, and taps land on the wrong control. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
 }
@@ -85,6 +84,8 @@
 
 .group select,
 .inline input {
+  width: 100%;
+  min-width: 0;
   min-height: var(--touch);
   padding: 0 var(--space-3);
   background: var(--surface);
