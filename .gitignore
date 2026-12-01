@@ -1,0 +1,51 @@
+# ── Secrets: never commit ─────────────────────────────────────
+# Real values live in Vercel / GitHub secret settings or a local .env.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+secrets/
+credentials*.json
+service-account*.json
+.npmrc
+
+# ── Dependencies and build output ────────────────────────────
+# No trailing slash: node_modules is a Windows junction (see README), which git may see as a link.
+node_modules
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# ── Tooling output ───────────────────────────────────────────
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.vercel/
+.eslintcache
+*.log
+npm-debug.log*
+
+# ── Temporary downloads from data scripts ────────────────────
+data/raw/
+tmp/
+
+# ── Local AI-assistant and editor settings ───────────────────
+.claude/settings.local.json
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# ── OS and Google Drive sync files ───────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+.tmp.drivedownload/
+.tmp.driveupload/
+~$*
