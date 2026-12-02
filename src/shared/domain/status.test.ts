@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getStatus } from './status.js';
+import { freeShare, getStatus } from './status.js';
 
 const now = new Date('2026-12-02T10:00:00+08:00');
 
@@ -34,5 +34,19 @@ describe('getStatus with an old count', () => {
 
   it('is unknown when the count has an unreadable time', () => {
     expect(getStatus(lots('not a time'), now)).toBe('unknown');
+  });
+});
+
+describe('freeShare', () => {
+  it('is the share of lots free, from 0 to 1', () => {
+    expect(freeShare({ available: 44, total: 119 })).toBeCloseTo(0.37, 2);
+    expect(freeShare({ available: 0, total: 100 })).toBe(0);
+    expect(freeShare({ available: 100, total: 100 })).toBe(1);
+  });
+
+  it('stays within 0 to 1 when the feed reports odd counts', () => {
+    expect(freeShare({ available: -3, total: 100 })).toBe(0);
+    expect(freeShare({ available: 120, total: 100 })).toBe(1);
+    expect(freeShare({ available: 5, total: 0 })).toBe(0);
   });
 });

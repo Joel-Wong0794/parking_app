@@ -34,3 +34,9 @@ export function getStatus(lots: LotCount | null, now: Date): Status {
   if (available >= 20 && available / total >= 0.2) return 'plenty';
   return 'limited';
 }
+
+/** Share of lots free, 0–1, clamped so odd feed counts never overflow the bar. */
+export function freeShare({ available, total }: { available: number; total: number }): number {
+  if (total <= 0) return 0;
+  return Math.min(1, Math.max(0, available / total));
+}

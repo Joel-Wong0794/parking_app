@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/geo';
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
 import { formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
+import { freeShare } from '../../shared/domain/status';
 import { directionsUrl, formatAddress, formatAgo, formatDistance, formatPrice, wazeUrl } from '../format';
 import styles from './Results.module.css';
 import { StatusBadge } from './StatusBadge';
@@ -124,9 +125,8 @@ export function ResultCard({ row, rank, hours, origin, selected, onHover, onShow
       {row.lots && row.lots.total > 0 && (
         <div className={styles.bar} data-status={row.status} aria-hidden="true">
           <span
-            style={{
-              width: `${Math.min(100, ((row.lots.total - row.lots.available) / row.lots.total) * 100)}%`,
-            }}
+            // Fills with the free share, so a fuller bar always means more space.
+            style={{ width: `${freeShare(row.lots) * 100}%` }}
           />
         </div>
       )}

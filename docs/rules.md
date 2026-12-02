@@ -16,6 +16,9 @@ Code: `src/shared/domain/status.ts` · Test: `status.test.ts`
 
 Every status shows a text label and a distinct shape, never colour alone.
 
+The card's bar fills with the share of lots free (`freeShare`), coloured by status, so a fuller bar
+always means more space.
+
 A count over 60 minutes old (`STALE_LOTS_MS`) is still shown, muted, as "Last counted <time>", with the
 day added when it is not today. In a recorded live feed about 1.5% of carparks were that old.
 
