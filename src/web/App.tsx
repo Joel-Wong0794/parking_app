@@ -7,6 +7,7 @@ import { formatRadius } from './format';
 import type { Coverage, MapArea } from './map/area';
 import styles from './App.module.css';
 import { APP_NAME } from './brand';
+import { DurationPicker } from './filters/DurationPicker';
 import { Filters } from './filters/Filters';
 import { ListIcon, MapIcon, RefreshIcon } from './icons';
 import { MapView } from './map/MapView';
@@ -131,7 +132,10 @@ export function App() {
                 {locationError}
               </p>
             )}
-            <Filters state={state} onChange={update} />
+            <div className={styles.controlsRow}>
+              <DurationPicker hours={state.hours} onChange={(hours) => update({ hours })} />
+              <Filters state={state} onChange={update} />
+            </div>
           </div>
 
           {/* The results list is its own scroll area, so it must be reachable and scrollable by keyboard. */}

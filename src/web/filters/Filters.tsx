@@ -1,20 +1,20 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import { RADIUS_OPTIONS } from '../../shared/search-options';
 import { SORT_KEYS, SORT_LABEL, type SortKey } from '../../shared/domain/ranking';
 import { formatSgClock, fromSgLocalInput, toSgLocalInput } from '../../shared/domain/sg-time';
 import { formatHours, formatRadius } from '../format';
 import { SlidersIcon } from '../icons';
 import { MAX_HOURS, type SearchState } from '../useSearchState';
+import { PRESET_HOURS } from './DurationPicker';
 import styles from './Filters.module.css';
 
 type Props = { state: SearchState; onChange: (changes: Partial<SearchState>) => void };
 
-const PRESET_HOURS = [1, 2, 3, 4];
-
 function summarise(state: SearchState): string {
   const start = state.start ? fromSgLocalInput(state.start) : null;
   return [
-    formatHours(state.hours),
+    // Preset durations show in the picker beside this button; only a custom one needs repeating.
+    !PRESET_HOURS.includes(state.hours) && formatHours(state.hours),
     start && `from ${formatSgClock(start)}`,
     formatRadius(state.radius),
     SORT_LABEL[state.sort],
@@ -29,7 +29,6 @@ function summarise(state: SearchState): string {
 /** Collapsed filter summary that opens a bottom sheet. Every change applies immediately. */
 export function Filters({ state, onChange }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [customHours, setCustomHours] = useState(!PRESET_HOURS.includes(state.hours));
   const id = useId();
 
   return (
@@ -51,51 +50,29 @@ export function Filters({ state, onChange }: Props) {
             Filters
           </h2>
 
-          <fieldset className={styles.group}>
-            <legend>Duration</legend>
-            <div className={styles.segments}>
-              {PRESET_HOURS.map((hours) => (
-                <label key={hours} className={styles.segment}>
-                  <input
-                    type="radio"
-                    name="duration"
-                    checked={!customHours && state.hours === hours}
-                    onChange={() => {
-                      setCustomHours(false);
-                      onChange({ hours });
-                    }}
-                  />
-                  <span>{hours}h</span>
-                </label>
-              ))}
-              <label className={styles.segment}>
-                <input
-                  type="radio"
-                  name="duration"
-                  checked={customHours}
-                  onChange={() => setCustomHours(true)}
-                />
-                <span>Custom</span>
-              </label>
-            </div>
-            {customHours && (
-              <label className={styles.inline}>
-                Hours (up to {MAX_HOURS})
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0.5}
-                  max={MAX_HOURS}
-                  step={0.5}
-                  value={state.hours}
-                  onChange={(event) => {
-                    const hours = Number(event.target.value);
-                    if (hours >= 0.5 && hours <= MAX_HOURS) onChange({ hours });
-                  }}
-                />
-              </label>
-            )}
-          </fieldset>
+          <div className={styles.group}>
+            <label htmlFor={`${id}-hours`} className={styles.legend}>
+              Parking time (hours, up to {MAX_HOURS})
+            </label>
+            <p id={`${id}-hours-hint`} className={styles.hint}>
+              1h to 4h are also beside Filters. Use this for longer or half-hour stays.
+            </p>
+            <input
+              id={`${id}-hours`}
+              className={styles.number}
+              aria-describedby={`${id}-hours-hint`}
+              type="number"
+              inputMode="decimal"
+              min={0.5}
+              max={MAX_HOURS}
+              step={0.5}
+              value={state.hours}
+              onChange={(event) => {
+                const hours = Number(event.target.value);
+                if (hours >= 0.5 && hours <= MAX_HOURS) onChange({ hours });
+              }}
+            />
+          </div>
 
           <fieldset className={styles.group}>
             <legend>Start</legend>

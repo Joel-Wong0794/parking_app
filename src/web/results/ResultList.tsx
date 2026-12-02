@@ -1,8 +1,9 @@
 import type { LatLng } from '../../shared/domain/geo';
 import type { SortKey } from '../../shared/domain/ranking';
-import { formatRadius } from '../format';
+import { formatHours, formatPrice, formatRadius } from '../format';
 import { ResultCard } from './ResultCard';
 import styles from './Results.module.css';
+import { sharedCents } from './shared-cost';
 import type { ResultRow } from './useCarparkResults';
 
 type Props = {
@@ -35,6 +36,8 @@ export function ResultList(props: Props) {
   const total = main.length + unavailable.length;
   const allFull =
     main.length === 0 && unavailable.length > 0 && unavailable.every((row) => row.status === 'full');
+  const shared = sharedCents(main);
+  const sharedPrice = shared === null ? null : shared === 0 ? 'all free' : `all ${formatPrice(shared)}`;
   const widenLabel = `Widen search to ${formatRadius(WIDEST)}`;
   const widenButton = canWiden && (
     <button type="button" className="btn" onClick={onWiden}>
@@ -42,11 +45,13 @@ export function ResultList(props: Props) {
     </button>
   );
 
+  // Unavailable cards always keep their price: it often explains why ("Not allowed").
   const card = (row: ResultRow, index: number | null) => (
     <li key={row.id}>
       <ResultCard
         row={row}
         rank={sort === 'best-value' && index !== null && index < 3 ? index + 1 : null}
+        showPrice={index === null || shared === null}
         hours={hours}
         origin={origin}
         selected={row.id === selectedId}
@@ -81,6 +86,14 @@ export function ResultList(props: Props) {
         !allFull && (
           <p className={styles.count}>
             {main.length} {main.length === 1 ? 'carpark' : 'carparks'} {within}
+            {sharedPrice && (
+              <>
+                {' · '}
+                <span className={styles.sharedPrice}>
+                  {sharedPrice} for {formatHours(hours)}
+                </span>
+              </>
+            )}
           </p>
         )
       )}

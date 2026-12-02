@@ -11,6 +11,8 @@ import type { ResultRow } from './useCarparkResults';
 type Props = {
   row: ResultRow;
   rank: number | null;
+  /** False when the list states one shared price in its count line instead. */
+  showPrice: boolean;
   hours: number;
   origin: LatLng | null;
   selected: boolean;
@@ -27,7 +29,7 @@ const BASIS_NOTE = {
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function ResultCard({ row, rank, hours, origin, selected, onHover, onShowOnMap }: Props) {
+export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHover, onShowOnMap }: Props) {
   const [open, setOpen] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -84,18 +86,20 @@ export function ResultCard({ row, rank, hours, origin, selected, onHover, onShow
         <StatusBadge status={row.status} />
       </header>
 
-      <div className={styles.metrics}>
-        <div>
-          <p
-            className={`${styles.big} tabular`}
-            data-free={(row.cost.kind === 'priced' && row.cost.cents === 0) || undefined}
-          >
-            {row.cost.kind === 'priced' ? formatPrice(row.cost.cents) : 'Not allowed'}
-          </p>
-          <p className={styles.sub}>
-            {row.cost.kind === 'priced' ? `Estimated · ${hours}h` : row.cost.reason}
-          </p>
-        </div>
+      <div className={styles.metrics} data-columns={showPrice ? 3 : 2}>
+        {showPrice && (
+          <div>
+            <p
+              className={`${styles.big} tabular`}
+              data-free={(row.cost.kind === 'priced' && row.cost.cents === 0) || undefined}
+            >
+              {row.cost.kind === 'priced' ? formatPrice(row.cost.cents) : 'Not allowed'}
+            </p>
+            <p className={styles.sub}>
+              {row.cost.kind === 'priced' ? `Estimated · ${hours}h` : row.cost.reason}
+            </p>
+          </div>
+        )}
         <div>
           <p className={`${styles.big} tabular`} data-stale={staleCount || undefined}>
             {row.lots ? row.lots.available : '—'}
@@ -155,6 +159,12 @@ export function ResultCard({ row, rank, hours, origin, selected, onHover, onShow
 
       <div id={detailsId} className={styles.details} hidden={!open}>
         <dl>
+          <Row
+            term="Estimated cost"
+            value={
+              row.cost.kind === 'priced' ? `${formatPrice(row.cost.cents)} for ${hours}h` : row.cost.reason
+            }
+          />
           <Row term="Address" value={formatAddress(row.address)} />
           <Row term="Carpark number" value={row.id} />
           <Row term="Type" value={formatAddress(row.type)} />

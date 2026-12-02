@@ -34,7 +34,8 @@ test('a quick pick shows ranked carparks with price, lots, status and walk', asy
   await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
   const first = page.getByRole('article').first();
   await expect(first).toContainText('#1');
-  await expect(first).toContainText(/S\$\d+\.\d{2}|Free/);
+  // HDB prices are flat, so the shared price is stated once in the count line, not on every card.
+  await expect(page.getByText(/\d+ carparks within 1 km · all (S\$\d+\.\d{2}|free) for 2h/)).toBeVisible();
   await expect(first).toContainText(/lots free \/ \d+/);
   await expect(first).toContainText('approx. walk');
   await expect(first).toContainText(/Plenty|Limited|Almost full/);
@@ -45,21 +46,19 @@ test('a quick pick shows ranked carparks with price, lots, status and walk', asy
   await expectNoSeriousA11yViolations(page);
 });
 
-test('changing duration from 1h to 4h updates the estimate, and filters survive a reload', async ({
+test('changing parking time from 1h to 4h updates the estimate in one tap, and survives a reload', async ({
   page,
 }) => {
   await page.goto(`${AMK_HUB}&h=1`);
-  const firstPrice = page.getByRole('article').first().locator('p').first();
-  await expect(firstPrice).toHaveText('S$1.20');
+  const count = page.getByText(/carparks within 1 km/);
+  await expect(count).toContainText('all S$1.20 for 1h');
 
-  await page.getByRole('button', { name: /Filters/ }).click();
-  await page.getByRole('dialog').getByText('4h', { exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
-  await expect(firstPrice).toHaveText('S$4.80');
-  await expect(page.getByRole('button', { name: /Filters/ })).toContainText('4h');
+  await page.getByRole('group', { name: 'Parking time' }).getByText('4h', { exact: true }).click();
+  await expect(count).toContainText('all S$4.80 for 4h');
 
   await page.reload();
-  await expect(firstPrice).toHaveText('S$4.80');
+  await expect(count).toContainText('all S$4.80 for 4h');
+  await expect(page.getByRole('radio', { name: '4h' })).toBeChecked();
 });
 
 test('"Free parking only" with no free carparks names the filter and can show the rest', async ({ page }) => {
