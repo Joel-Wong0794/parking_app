@@ -90,6 +90,12 @@
   color: var(--status-good);
 }
 
+/* An old lot count: still shown, but it no longer describes the carpark now. */
+.big[data-stale] {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
 .sub {
   font-size: var(--text-xs);
   color: var(--text-muted);
@@ -178,6 +184,12 @@
   justify-items: start;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .unavailable {

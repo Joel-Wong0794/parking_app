@@ -8,13 +8,16 @@ Code: `src/shared/domain/status.ts` · Test: `status.test.ts`
 
 | Status      | Rule                                    |
 | ----------- | --------------------------------------- |
-| Unknown     | No car-lot data, or total lots is 0     |
+| Unknown     | No car-lot data, total lots is 0, or the count is over 60 minutes old (or its time is unreadable) |
 | Full        | 0 lots free                             |
 | Almost full | 1–4 lots free, or under 5% of total     |
 | Plenty      | 20+ lots free and at least 20% of total |
 | Limited     | Anything else                           |
 
 Every status shows a text label and a distinct shape, never colour alone.
+
+A count over 60 minutes old (`STALE_LOTS_MS`) is still shown, muted, as "Last counted <time>", with the
+day added when it is not today. In a recorded live feed about 1.5% of carparks were that old.
 
 ## Parsing data.gov.sg availability
 
@@ -47,7 +50,8 @@ Code: `src/shared/domain/ranking.ts` · Test: `ranking.test.ts`
 - Best value: cost, then distance, then most lots free.
 - Cheapest: cost, then most lots free, then distance.
 - Closest: distance, then cost. Most space: lots free, then distance.
-- "Free parking only" and "Night parking" remove non-matching carparks entirely.
+- "Free parking only" and "Night parking" remove non-matching carparks entirely. When that leaves no
+  carparks, the empty state names the filter and offers to show the carparks it removed.
 
 ## Distance
 

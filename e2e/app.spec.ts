@@ -62,6 +62,18 @@ test('changing duration from 1h to 4h updates the estimate, and filters survive 
   await expect(firstPrice).toHaveText('S$4.80');
 });
 
+test('"Free parking only" with no free carparks names the filter and can show the rest', async ({ page }) => {
+  // Monday 10:00 am: no HDB carpark is free, so the filter removes every result.
+  await page.goto(`${AMK_HUB}&free=1`);
+
+  await expect(page.getByText('No free carparks within 1 km for this visit.')).toBeVisible();
+  await expect(page.getByText(/No carparks found/)).toHaveCount(0);
+  await page.getByRole('button', { name: /^Show all \d+ carparks$/ }).click();
+
+  await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
+  await expect(page).not.toHaveURL(/free=1/);
+});
+
 test('"Hide full" keeps carparks with no free lots out of the main list', async ({ page }) => {
   await page.goto(AMK_HUB);
   await expect(page.getByRole('article').first()).toBeVisible();

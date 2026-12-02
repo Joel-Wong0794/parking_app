@@ -47,6 +47,23 @@ export function parseSgTimestamp(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** Formats an instant as a data.gov.sg timestamp ("2026-12-01T17:58:07"), in Singapore time. */
+export function toSgTimestamp(instant: Date): string {
+  return new Date(instant.getTime() + SG_OFFSET_MS).toISOString().slice(0, 19);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "5:58 pm" today, "yesterday 5:58 pm", otherwise "28 Nov, 9:00 am". All in Singapore time. */
+export function formatSgWhen(instant: Date, now: Date): string {
+  const clock = formatSgClock(instant);
+  const day = toSgLocal(instant).date;
+  if (day === toSgLocal(now).date) return clock;
+  if (day === toSgLocal(new Date(now.getTime() - 24 * 60 * 60 * 1000)).date) return `yesterday ${clock}`;
+  const [, month, date] = day.split('-').map(Number) as [number, number, number];
+  return `${date} ${MONTHS[month - 1]}, ${clock}`;
+}
+
 /** "11:41 am" in Singapore time. */
 export function formatSgClock(instant: Date): string {
   const { minuteOfDay } = toSgLocal(instant);

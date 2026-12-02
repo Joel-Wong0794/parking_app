@@ -56,7 +56,8 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
   const { hours, start, sort, hideFull, freeOnly, nightOnly } = state;
   const ranked = useMemo(() => {
     if (!shown || !destination) return null;
-    const startAt = (start && fromSgLocalInput(start)) || new Date();
+    const now = new Date();
+    const startAt = (start && fromSgLocalInput(start)) || now;
     const carparks = area
       ? shown.carparks
           .filter((carpark) => isInArea(carpark, area))
@@ -64,7 +65,7 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       : shown.carparks;
     const rows: ResultRow[] = carparks.map((carpark) => ({
       ...carpark,
-      status: getStatus(carpark.lots),
+      status: getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
       cost: estimateCost(carpark, startAt, hours),
     }));

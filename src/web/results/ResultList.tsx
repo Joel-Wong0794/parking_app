@@ -8,6 +8,11 @@ import type { ResultRow } from './useCarparkResults';
 type Props = {
   main: ResultRow[];
   unavailable: ResultRow[];
+  /** Carparks hidden by "Free parking only" or "Night parking only". */
+  filteredOut: number;
+  freeOnly: boolean;
+  nightOnly: boolean;
+  onClearFilters: () => void;
   radius: number;
   /** Results come from a map area the user chose, not from the radius around the destination. */
   inMapArea: boolean;
@@ -31,6 +36,11 @@ export function ResultList(props: Props) {
   const allFull =
     main.length === 0 && unavailable.length > 0 && unavailable.every((row) => row.status === 'full');
   const widenLabel = `Widen search to ${formatRadius(WIDEST)}`;
+  const widenButton = canWiden && (
+    <button type="button" className="btn" onClick={onWiden}>
+      {widenLabel}
+    </button>
+  );
 
   const card = (row: ResultRow, index: number | null) => (
     <li key={row.id}>
@@ -49,14 +59,24 @@ export function ResultList(props: Props) {
   return (
     <div className={styles.list} data-dimmed={dimmed || undefined}>
       {total === 0 ? (
-        <div className={styles.empty}>
-          <p>No carparks found {within}.</p>
-          {canWiden && (
-            <button type="button" className="btn" onClick={onWiden}>
-              Search {formatRadius(WIDEST)}
-            </button>
-          )}
-        </div>
+        props.filteredOut > 0 ? (
+          <div className={styles.empty}>
+            <p>
+              No {filteredNoun(props.freeOnly, props.nightOnly)} {within} for this visit.
+            </p>
+            <div className={styles.emptyActions}>
+              <button type="button" className="btn btn-primary" onClick={props.onClearFilters}>
+                Show all {props.filteredOut} {props.filteredOut === 1 ? 'carpark' : 'carparks'}
+              </button>
+              {widenButton}
+            </div>
+          </div>
+        ) : (
+          <div className={styles.empty}>
+            <p>No carparks found {within}.</p>
+            {widenButton}
+          </div>
+        )
       ) : (
         !allFull && (
           <p className={styles.count}>
@@ -68,11 +88,7 @@ export function ResultList(props: Props) {
       {allFull && (
         <div className={styles.empty}>
           <p>Every carpark {within} is full right now.</p>
-          {canWiden && (
-            <button type="button" className="btn" onClick={onWiden}>
-              {widenLabel}
-            </button>
-          )}
+          {widenButton}
         </div>
       )}
 
@@ -88,6 +104,12 @@ export function ResultList(props: Props) {
       {total > 0 && <p className={styles.footnote}>Availability is a snapshot and can change quickly.</p>}
     </div>
   );
+}
+
+/** What the active filters were looking for, e.g. "free carparks with night parking". */
+function filteredNoun(freeOnly: boolean, nightOnly: boolean): string {
+  if (freeOnly && nightOnly) return 'free carparks with night parking';
+  return freeOnly ? 'free carparks' : 'carparks with night parking';
 }
 
 export function ResultSkeletons() {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/geo';
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
-import { formatSgClock, parseSgTimestamp } from '../../shared/domain/sg-time';
+import { formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
 import { directionsUrl, formatAddress, formatAgo, formatDistance, formatPrice, wazeUrl } from '../format';
 import styles from './Results.module.css';
 import { StatusBadge } from './StatusBadge';
@@ -33,6 +33,9 @@ export function ResultCard({ row, rank, hours, origin, selected, onHover, onShow
   const detailsId = `details-${row.id}`;
   const delta = useLotsChange(row.available);
   const updated = row.lots ? parseSgTimestamp(row.lots.updatedAt) : null;
+  const now = new Date();
+  // A count that exists but is too old to trust: getStatus already made it "unknown".
+  const staleCount = row.lots !== null && row.lots.total > 0 && row.status === 'unknown';
   const caveats = row.cost.kind === 'priced' ? row.cost.caveats : [];
 
   // Escape closes Details and returns focus to its toggle (listener only while open).
@@ -93,9 +96,9 @@ export function ResultCard({ row, rank, hours, origin, selected, onHover, onShow
           </p>
         </div>
         <div>
-          <p className={`${styles.big} tabular`}>
+          <p className={`${styles.big} tabular`} data-stale={staleCount || undefined}>
             {row.lots ? row.lots.available : '—'}
-            {delta !== null && (
+            {delta !== null && !staleCount && (
               <span className={styles.delta} data-direction={delta > 0 ? 'up' : 'down'}>
                 {delta > 0 ? '↑' : '↓'}
                 {Math.abs(delta)}
@@ -105,7 +108,11 @@ export function ResultCard({ row, rank, hours, origin, selected, onHover, onShow
           <p className={`${styles.sub} tabular`}>
             {row.lots ? `lots free / ${row.lots.total}` : 'Lots unavailable'}
           </p>
-          {updated && <p className={styles.sub}>{formatAgo(updated, new Date())}</p>}
+          {updated && (
+            <p className={styles.sub}>
+              {staleCount ? `Last counted ${formatSgWhen(updated, now)}` : formatAgo(updated, now)}
+            </p>
+          )}
         </div>
         <div>
           <p className={`${styles.big} tabular`}>{walkMinutes(row.distanceM)} min</p>
@@ -162,7 +169,7 @@ export function ResultCard({ row, rank, hours, origin, selected, onHover, onShow
           <Row term="Total car lots" value={row.lots ? String(row.lots.total) : 'Not available'} />
           <Row term="Decks" value={row.decks > 0 ? String(row.decks) : 'Not recorded'} />
           <Row term="Basement" value={row.basement ? 'Yes' : 'No'} />
-          <Row term="Lots updated" value={updated ? formatSgClock(updated) : 'Not available'} />
+          <Row term="Lots updated" value={updated ? formatSgWhen(updated, now) : 'Not available'} />
         </dl>
         <div className={styles.pricing}>
           <p>Price is an estimate based on standard HDB rates.</p>
