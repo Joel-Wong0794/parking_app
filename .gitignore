@@ -48,3 +48,6 @@ desktop.ini
 .tmp.drivedownload/
 .tmp.driveupload/
 ~$*
+
+# Impeccable design-critique archive (local only)
+.impeccable/

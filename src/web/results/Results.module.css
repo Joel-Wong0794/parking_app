@@ -12,6 +12,12 @@
   color: var(--text-muted);
 }
 
+/* The price every card would otherwise repeat: stated once, at body weight. */
+.sharedPrice {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .cards {
   display: grid;
   gap: var(--space-3);
@@ -80,6 +86,11 @@
   margin-top: var(--space-3);
 }
 
+/* Price stated once in the count line: lots free and walking time share the row. */
+.metrics[data-columns='2'] {
+  grid-template-columns: 1fr 1fr;
+}
+
 .big {
   font-size: var(--text-xl);
   font-weight: 600;
@@ -88,6 +99,12 @@
 
 .big[data-free] {
   color: var(--status-good);
+}
+
+/* An old lot count: still shown, but it no longer describes the carpark now. */
+.big[data-stale] {
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
 .sub {
@@ -178,6 +195,12 @@
   justify-items: start;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .unavailable {

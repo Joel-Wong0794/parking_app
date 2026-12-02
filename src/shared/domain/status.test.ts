@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getStatus } from './status.js';
+import { freeShare, getStatus } from './status.js';
+
+const now = new Date('2026-12-02T10:00:00+08:00');
 
 describe('getStatus', () => {
   it.each([
@@ -14,6 +16,37 @@ describe('getStatus', () => {
     [{ available: 0, total: 0 }, 'unknown'],
     [null, 'unknown'],
   ] as const)('%o → %s', (lots, expected) => {
-    expect(getStatus(lots)).toBe(expected);
+    expect(getStatus(lots, now)).toBe(expected);
+  });
+});
+
+describe('getStatus with an old count', () => {
+  const lots = (updatedAt: string) => ({ available: 50, total: 100, updatedAt });
+
+  it('keeps the status for a count up to 60 minutes old', () => {
+    expect(getStatus(lots('2026-12-02T09:00:00'), now)).toBe('plenty');
+  });
+
+  it('is unknown once the count is more than 60 minutes old', () => {
+    expect(getStatus(lots('2026-12-02T08:59:59'), now)).toBe('unknown');
+    expect(getStatus(lots('2026-12-01T17:58:00'), now)).toBe('unknown');
+  });
+
+  it('is unknown when the count has an unreadable time', () => {
+    expect(getStatus(lots('not a time'), now)).toBe('unknown');
+  });
+});
+
+describe('freeShare', () => {
+  it('is the share of lots free, from 0 to 1', () => {
+    expect(freeShare({ available: 44, total: 119 })).toBeCloseTo(0.37, 2);
+    expect(freeShare({ available: 0, total: 100 })).toBe(0);
+    expect(freeShare({ available: 100, total: 100 })).toBe(1);
+  });
+
+  it('stays within 0 to 1 when the feed reports odd counts', () => {
+    expect(freeShare({ available: -3, total: 100 })).toBe(0);
+    expect(freeShare({ available: 120, total: 100 })).toBe(1);
+    expect(freeShare({ available: 5, total: 0 })).toBe(0);
   });
 });

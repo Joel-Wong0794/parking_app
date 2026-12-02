@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { Place } from '../shared/api-schemas';
 import { roundCoord } from '../shared/domain/geo';
-import { formatSgClock } from '../shared/domain/sg-time';
+import { formatSgWhen } from '../shared/domain/sg-time';
 import { fetchAddressLabel } from './api';
 import { formatRadius } from './format';
 import type { Coverage, MapArea } from './map/area';
 import styles from './App.module.css';
 import { APP_NAME } from './brand';
+import { DurationPicker } from './filters/DurationPicker';
 import { Filters } from './filters/Filters';
 import { ListIcon, MapIcon, RefreshIcon } from './icons';
 import { MapView } from './map/MapView';
@@ -101,7 +102,7 @@ export function App() {
         <h1 className={styles.brand}>{APP_NAME}</h1>
         {fetchedAt && (
           <div className={styles.updated}>
-            <span className="tabular">Updated {formatSgClock(fetchedAt)}</span>
+            <span className="tabular">Checked {formatSgWhen(fetchedAt, new Date())}</span>
             <button
               type="button"
               className="btn btn-icon"
@@ -131,7 +132,10 @@ export function App() {
                 {locationError}
               </p>
             )}
-            <Filters state={state} onChange={update} />
+            <div className={styles.controlsRow}>
+              <DurationPicker hours={state.hours} onChange={(hours) => update({ hours })} />
+              <Filters state={state} onChange={update} />
+            </div>
           </div>
 
           {/* The results list is its own scroll area, so it must be reachable and scrollable by keyboard. */}
@@ -139,7 +143,7 @@ export function App() {
           <div className={styles.results} tabIndex={0} role="region" aria-label="Results">
             {results.availability?.stale && fetchedAt && (
               <p className={styles.banner} data-tone="warn" role="status">
-                Live data is delayed. Showing figures from {formatSgClock(fetchedAt)}.
+                Live data is delayed. Showing figures from {formatSgWhen(fetchedAt, new Date())}.
               </p>
             )}
             {results.error && (
@@ -195,6 +199,10 @@ export function App() {
                 <ResultList
                   main={results.ranked.main}
                   unavailable={results.ranked.unavailable}
+                  filteredOut={results.ranked.filteredOut}
+                  freeOnly={state.freeOnly}
+                  nightOnly={state.nightOnly}
+                  onClearFilters={() => update({ freeOnly: false, nightOnly: false })}
                   radius={state.radius}
                   inMapArea={area !== null}
                   hours={state.hours}

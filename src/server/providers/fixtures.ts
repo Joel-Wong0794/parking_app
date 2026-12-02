@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { placeSchema, type Place } from '../../shared/api-schemas.js';
 import type { Lots } from '../../shared/domain/carpark.js';
 import { distanceMeters, type LatLng } from '../../shared/domain/geo.js';
+import { parseSgTimestamp, toSgTimestamp } from '../../shared/domain/sg-time.js';
 import { availabilityResponseSchema, parseAvailability } from './datagov.js';
 
 /**
@@ -19,7 +20,7 @@ export function createFixtureProviders() {
 
   return {
     async fetchLots(): Promise<Record<string, Lots>> {
-      return lots;
+      return replayAsLive(lots, Date.now());
     },
     async search(query: string): Promise<Place[]> {
       const needle = query.toLowerCase();
@@ -32,4 +33,25 @@ export function createFixtureProviders() {
       return nearest && nearest.distance < 500 ? nearest.place.label : null;
     },
   };
+}
+
+/**
+ * Shifts every count's time so the newest one is "now". The recording keeps its spread of ages
+ * (most counts fresh, a few hours old), so the app shows fresh and stale counts as it would live.
+ */
+export function replayAsLive(lots: Record<string, Lots>, now: number): Record<string, Lots> {
+  const times = Object.values(lots)
+    .map((entry) => parseSgTimestamp(entry.updatedAt)?.getTime())
+    .filter((time): time is number => time !== undefined);
+  if (times.length === 0) return lots;
+  const shift = now - Math.max(...times);
+  return Object.fromEntries(
+    Object.entries(lots).map(([id, entry]) => {
+      const updated = parseSgTimestamp(entry.updatedAt);
+      return [
+        id,
+        updated ? { ...entry, updatedAt: toSgTimestamp(new Date(updated.getTime() + shift)) } : entry,
+      ];
+    }),
+  );
 }

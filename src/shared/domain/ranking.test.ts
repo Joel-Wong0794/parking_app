@@ -67,6 +67,14 @@ describe('rankCarparks', () => {
     ).toEqual(['free']);
   });
 
+  it('counts carparks the filters removed, so an empty list can say why', () => {
+    const items = [item('free', { cost: priced(0) }), item('paid'), item('paid-2')];
+    const result = rankCarparks(items, 'closest', { ...defaults, freeOnly: true });
+    expect(ids(result.main)).toEqual(['free']);
+    expect(result.filteredOut).toBe(2);
+    expect(rankCarparks(items, 'closest', defaults).filteredOut).toBe(0);
+  });
+
   it('sorts by distance for closest', () => {
     const items = [item('b', { distanceM: 800 }), item('a', { distanceM: 200 })];
     expect(ids(rankCarparks(items, 'closest', defaults).main)).toEqual(['a', 'b']);

@@ -49,23 +49,27 @@ const COMPARATORS: Record<SortKey, Compare> = {
 
 /**
  * Splits carparks into the main list and a collapsed "Unavailable" group, then sorts the main list.
- * Unavailable = no live data, not allowed for this visit, or full while "Hide full" is on.
+ * Unavailable = no current lot count, not allowed for this visit, or full while "Hide full" is on.
+ * `filteredOut` counts carparks the free-only and night-parking filters removed.
  */
 export function rankCarparks<T extends Rankable>(
   items: T[],
   sort: SortKey,
   filters: Filters,
-): { main: T[]; unavailable: T[] } {
+): { main: T[]; unavailable: T[]; filteredOut: number } {
   const main: T[] = [];
   const unavailable: T[] = [];
+  let filteredOut = 0;
   for (const item of items) {
-    if (filters.nightOnly && !item.nightParking) continue;
-    if (filters.freeOnly && costOf(item) !== 0) continue;
+    if ((filters.nightOnly && !item.nightParking) || (filters.freeOnly && costOf(item) !== 0)) {
+      filteredOut += 1;
+      continue;
+    }
     const isUnavailable =
       item.status === 'unknown' ||
       item.cost.kind === 'not-allowed' ||
       (filters.hideFull && item.status === 'full');
     (isUnavailable ? unavailable : main).push(item);
   }
-  return { main: main.sort(COMPARATORS[sort]), unavailable: unavailable.sort(byDistance) };
+  return { main: main.sort(COMPARATORS[sort]), unavailable: unavailable.sort(byDistance), filteredOut };
 }

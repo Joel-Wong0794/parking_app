@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   formatMinuteOfDay,
   formatSgClock,
+  formatSgWhen,
   fromSgLocalInput,
   parseSgTimestamp,
   toSgLocal,
   toSgLocalInput,
+  toSgTimestamp,
 } from './sg-time.js';
 
 describe('sg-time', () => {
@@ -38,5 +40,16 @@ describe('sg-time', () => {
     expect(formatMinuteOfDay(720)).toBe('12:00 pm');
     expect(formatMinuteOfDay(1350)).toBe('10:30 pm');
     expect(formatSgClock(new Date('2026-12-01T03:41:00Z'))).toBe('11:41 am');
+  });
+
+  it('adds the day to a time only when it is not today in Singapore', () => {
+    const now = new Date('2026-12-02T10:00:00+08:00');
+    expect(formatSgWhen(new Date('2026-12-02T00:05:00+08:00'), now)).toBe('12:05 am');
+    expect(formatSgWhen(new Date('2026-12-01T17:58:00+08:00'), now)).toBe('yesterday 5:58 pm');
+    expect(formatSgWhen(new Date('2026-11-28T09:00:00+08:00'), now)).toBe('28 Nov, 9:00 am');
+  });
+
+  it('writes an instant back as a data.gov.sg timestamp in Singapore time', () => {
+    expect(toSgTimestamp(new Date('2026-12-01T09:58:07Z'))).toBe('2026-12-01T17:58:07');
   });
 });

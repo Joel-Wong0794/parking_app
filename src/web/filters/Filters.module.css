@@ -1,4 +1,6 @@
 .chip {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -83,7 +85,8 @@
 }
 
 .group select,
-.inline input {
+.inline input,
+.number {
   width: 100%;
   min-width: 0;
   min-height: var(--touch);
@@ -91,6 +94,25 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
+}
+
+/* Parking time beside the Filters button: compact presets, no label of its own. */
+.duration {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.duration .segment span {
+  min-width: var(--touch);
+  padding: 0 var(--space-2);
+}
+
+.hint {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
 }
 
 .segments {

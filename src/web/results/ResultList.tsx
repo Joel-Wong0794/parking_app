@@ -1,13 +1,19 @@
 import type { LatLng } from '../../shared/domain/geo';
 import type { SortKey } from '../../shared/domain/ranking';
-import { formatRadius } from '../format';
+import { formatHours, formatPrice, formatRadius } from '../format';
 import { ResultCard } from './ResultCard';
 import styles from './Results.module.css';
+import { sharedCents } from './shared-cost';
 import type { ResultRow } from './useCarparkResults';
 
 type Props = {
   main: ResultRow[];
   unavailable: ResultRow[];
+  /** Carparks hidden by "Free parking only" or "Night parking only". */
+  filteredOut: number;
+  freeOnly: boolean;
+  nightOnly: boolean;
+  onClearFilters: () => void;
   radius: number;
   /** Results come from a map area the user chose, not from the radius around the destination. */
   inMapArea: boolean;
@@ -30,13 +36,22 @@ export function ResultList(props: Props) {
   const total = main.length + unavailable.length;
   const allFull =
     main.length === 0 && unavailable.length > 0 && unavailable.every((row) => row.status === 'full');
+  const shared = sharedCents(main);
+  const sharedPrice = shared === null ? null : shared === 0 ? 'all free' : `all ${formatPrice(shared)}`;
   const widenLabel = `Widen search to ${formatRadius(WIDEST)}`;
+  const widenButton = canWiden && (
+    <button type="button" className="btn" onClick={onWiden}>
+      {widenLabel}
+    </button>
+  );
 
+  // Unavailable cards always keep their price: it often explains why ("Not allowed").
   const card = (row: ResultRow, index: number | null) => (
     <li key={row.id}>
       <ResultCard
         row={row}
         rank={sort === 'best-value' && index !== null && index < 3 ? index + 1 : null}
+        showPrice={index === null || shared === null}
         hours={hours}
         origin={origin}
         selected={row.id === selectedId}
@@ -49,18 +64,36 @@ export function ResultList(props: Props) {
   return (
     <div className={styles.list} data-dimmed={dimmed || undefined}>
       {total === 0 ? (
-        <div className={styles.empty}>
-          <p>No carparks found {within}.</p>
-          {canWiden && (
-            <button type="button" className="btn" onClick={onWiden}>
-              Search {formatRadius(WIDEST)}
-            </button>
-          )}
-        </div>
+        props.filteredOut > 0 ? (
+          <div className={styles.empty}>
+            <p>
+              No {filteredNoun(props.freeOnly, props.nightOnly)} {within} for this visit.
+            </p>
+            <div className={styles.emptyActions}>
+              <button type="button" className="btn btn-primary" onClick={props.onClearFilters}>
+                Show all {props.filteredOut} {props.filteredOut === 1 ? 'carpark' : 'carparks'}
+              </button>
+              {widenButton}
+            </div>
+          </div>
+        ) : (
+          <div className={styles.empty}>
+            <p>No carparks found {within}.</p>
+            {widenButton}
+          </div>
+        )
       ) : (
         !allFull && (
           <p className={styles.count}>
             {main.length} {main.length === 1 ? 'carpark' : 'carparks'} {within}
+            {sharedPrice && (
+              <>
+                {' · '}
+                <span className={styles.sharedPrice}>
+                  {sharedPrice} for {formatHours(hours)}
+                </span>
+              </>
+            )}
           </p>
         )
       )}
@@ -68,11 +101,7 @@ export function ResultList(props: Props) {
       {allFull && (
         <div className={styles.empty}>
           <p>Every carpark {within} is full right now.</p>
-          {canWiden && (
-            <button type="button" className="btn" onClick={onWiden}>
-              {widenLabel}
-            </button>
-          )}
+          {widenButton}
         </div>
       )}
 
@@ -88,6 +117,12 @@ export function ResultList(props: Props) {
       {total > 0 && <p className={styles.footnote}>Availability is a snapshot and can change quickly.</p>}
     </div>
   );
+}
+
+/** What the active filters were looking for, e.g. "free carparks with night parking". */
+function filteredNoun(freeOnly: boolean, nightOnly: boolean): string {
+  if (freeOnly && nightOnly) return 'free carparks with night parking';
+  return freeOnly ? 'free carparks' : 'carparks with night parking';
 }
 
 export function ResultSkeletons() {
