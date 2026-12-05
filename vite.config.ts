@@ -1,4 +1,6 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { APP_DESCRIPTION, APP_NAME } from './src/web/brand';
@@ -6,6 +8,7 @@ import { APP_DESCRIPTION, APP_NAME } from './src/web/brand';
 export default defineConfig({
   plugins: [
     react(),
+    tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
@@ -29,6 +32,9 @@ export default defineConfig({
       },
     }),
   ],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src/web', import.meta.url)) },
+  },
   server: {
     // Local dev: the API runs on its own Node server (src/server/dev.ts).
     proxy: { '/api': 'http://localhost:8787' },
