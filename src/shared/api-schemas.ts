@@ -3,7 +3,7 @@
  * tests validate responses against them; the web app uses the inferred types. Change the API here first.
  */
 import { z } from 'zod';
-import type { CarparkInfo, Lots } from './domain/carpark.js';
+import type { CarparkInfo, Lots, OtherCarpark } from './domain/carpark.js';
 import { SINGAPORE_BOUNDS } from './domain/geo.js';
 import { DEFAULT_RADIUS, MAX_RADIUS } from './search-options.js';
 
@@ -39,19 +39,45 @@ export const carparkInfoSchema = z.object({
   basement: z.boolean(),
 });
 
-const lotsSchema = z.object({ available: z.number().int(), total: z.number().int(), updatedAt: z.string() });
+export const lotsSchema = z.object({
+  available: z.number().int(),
+  /** Null when the feed publishes no total (LTA DataMall). */
+  total: z.number().int().nullable(),
+  updatedAt: z.string(),
+});
 
-export const carparkResultSchema = carparkInfoSchema.extend({
-  /** Straight-line distance from the searched point, in metres. */
-  distanceM: z.number(),
+export const otherCarparkSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  area: z.string(),
+  agency: z.enum(['LTA', 'URA']),
+  lat: z.number(),
+  lng: z.number(),
+  lots: lotsSchema,
+});
+
+/** Straight-line distance from the searched point, in metres. */
+const distanceM = z.number();
+
+export const hdbCarparkResultSchema = carparkInfoSchema.extend({
+  source: z.literal('hdb'),
+  distanceM,
   /** Live car lots, or null when data.gov.sg has no car-lot data for this carpark. */
   lots: lotsSchema.nullable(),
 });
 
+/** A mall, development or URA carpark from LTA DataMall: live count only, no rates or hours. */
+export const otherCarparkResultSchema = otherCarparkSchema.extend({ source: z.literal('lta'), distanceM });
+
+export const carparkResultSchema = z.discriminatedUnion('source', [
+  hdbCarparkResultSchema,
+  otherCarparkResultSchema,
+]);
+
 export const carparksResponseSchema = z.object({
   carparks: z.array(carparkResultSchema),
   availability: z.object({
-    /** When the server last fetched data.gov.sg (ISO 8601). */
+    /** When the server last fetched live data (ISO 8601). */
     fetchedAt: z.string(),
     /** True when live data could not be refreshed and older figures are shown. */
     stale: z.boolean(),
@@ -71,6 +97,7 @@ export const reverseResponseSchema = z.object({ label: z.string().nullable() });
 export const errorResponseSchema = z.object({ error: z.string() });
 
 export type CarparkResult = z.infer<typeof carparkResultSchema>;
+export type HdbCarparkResult = z.infer<typeof hdbCarparkResultSchema>;
 export type CarparksResponse = z.infer<typeof carparksResponseSchema>;
 export type Place = z.infer<typeof placeSchema>;
 export type GeocodeResponse = z.infer<typeof geocodeResponseSchema>;
@@ -79,3 +106,4 @@ export type ReverseResponse = z.infer<typeof reverseResponseSchema>;
 // Compile-time guards: the schemas must stay in step with the domain types.
 export const carparkInfoFits: z.ZodType<CarparkInfo> = carparkInfoSchema;
 export const lotsFits: z.ZodType<Lots> = lotsSchema;
+export const otherCarparkFits: z.ZodType<OtherCarpark> = otherCarparkSchema;

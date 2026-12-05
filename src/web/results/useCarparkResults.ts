@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import type { CarparkResult, CarparksResponse } from '../../shared/api-schemas';
 import { distanceMeters, roundCoord } from '../../shared/domain/geo';
-import { estimateCost, type CostEstimate } from '../../shared/domain/pricing';
+import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/pricing';
 import { rankCarparks, type Rankable } from '../../shared/domain/ranking';
 import { fromSgLocalInput } from '../../shared/domain/sg-time';
 import { getStatus } from '../../shared/domain/status';
@@ -67,7 +67,9 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       ...carpark,
       status: getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
-      cost: estimateCost(carpark, startAt, hours),
+      // LTA DataMall publishes no rates or night schemes, so those carparks never match "Night parking".
+      cost: carpark.source === 'hdb' ? estimateCost(carpark, startAt, hours) : UNLISTED,
+      nightParking: carpark.source === 'hdb' && carpark.nightParking,
     }));
     return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly });
   }, [shown, destination, area, hours, start, sort, hideFull, freeOnly, nightOnly]);

@@ -7,7 +7,14 @@ export type CostBasis = 'free' | 'standard' | 'central' | 'night';
 
 export type CostEstimate =
   | { kind: 'priced'; cents: number; basis: CostBasis; caveats: string[] }
-  | { kind: 'not-allowed'; reason: string };
+  | { kind: 'not-allowed'; reason: string }
+  /** No published rate to estimate from (LTA and URA carparks). Ranked after priced carparks. */
+  | { kind: 'unlisted' };
+
+export const UNLISTED: CostEstimate = { kind: 'unlisted' };
+
+/** What estimateCost can return: an HDB carpark always has a rate or a reason it can't be used. */
+export type HdbCostEstimate = Exclude<CostEstimate, { kind: 'unlisted' }>;
 
 type PricedCarpark = Pick<CarparkInfo, 'id' | 'shortTerm' | 'freeParking' | 'nightParking'>;
 
@@ -23,7 +30,7 @@ export function estimateCost(
   start: Date,
   hours: number,
   tariffs: Tariffs = TARIFFS,
-): CostEstimate {
+): HdbCostEstimate {
   const shortTerm = parseShortTermHours(carpark.shortTerm);
   if (shortTerm.kind === 'season-only') return { kind: 'not-allowed', reason: 'Season parking only' };
 

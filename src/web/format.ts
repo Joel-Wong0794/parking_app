@@ -15,6 +15,17 @@ export function formatAddress(raw: string): string {
     .join(' ');
 }
 
+/**
+ * Display name. HDB addresses and URA names arrive in capitals and are title-cased; mixed-case names
+ * such as "Suntec City" are kept as published.
+ */
+export function carparkName(
+  carpark: { source: 'hdb'; address: string } | { source: 'lta'; name: string },
+): string {
+  const raw = carpark.source === 'hdb' ? carpark.address : carpark.name;
+  return raw === raw.toUpperCase() ? formatAddress(raw) : raw;
+}
+
 /** 240 → "S$2.40"; 0 → "Free" (never "S$0.00"). */
 export function formatPrice(cents: number): string {
   return cents === 0 ? 'Free' : `S$${(cents / 100).toFixed(2)}`;

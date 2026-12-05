@@ -58,7 +58,7 @@ test('changing parking time from 1h to 4h updates the estimate in one tap, and s
 
   await page.reload();
   await expect(count).toContainText('all S$4.80 for 4h');
-  await expect(page.getByRole('radio', { name: '4h' })).toBeChecked();
+  await expect(page.getByRole('button', { name: '4h', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('"Free parking only" with no free carparks names the filter and can show the rest', async ({ page }) => {

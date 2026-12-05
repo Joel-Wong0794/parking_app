@@ -8,14 +8,16 @@ import {
   type CarparksResponse,
   type Place,
 } from '../shared/api-schemas.js';
-import type { CarparkInfo, Lots } from '../shared/domain/carpark.js';
+import type { CarparkInfo, Lots, OtherCarpark } from '../shared/domain/carpark.js';
 import { distanceMeters, isWithinBox, type LatLng } from '../shared/domain/geo.js';
-import { getAvailability } from './availability.js';
+import { getAvailability, type AvailabilitySnapshot } from './availability.js';
 import { NotConfiguredError, ProviderError } from './providers/errors.js';
 import type { Store } from './store.js';
 
 export type Providers = {
   fetchLots(): Promise<Record<string, Lots>>;
+  /** LTA and URA carparks from LTA DataMall. Undefined when no account key is set. */
+  fetchOtherCarparks?: () => Promise<OtherCarpark[]>;
   search(query: string): Promise<Place[]>;
   reverse(point: LatLng): Promise<string | null>;
 };
@@ -38,6 +40,22 @@ export function createApp({ store, carparks, providers, now }: Deps) {
     return lots;
   };
 
+  // HDB is the core of the app: if data.gov.sg fails, the whole refresh fails and the last snapshot is
+  // shown as delayed. LTA failing alone keeps its last counts, which turn "Unknown" after 60 minutes.
+  const fetchOthers = async (previous: AvailabilitySnapshot | null): Promise<OtherCarpark[]> => {
+    if (!providers.fetchOtherCarparks) return [];
+    try {
+      return await providers.fetchOtherCarparks();
+    } catch (error) {
+      console.error('LTA DataMall refresh failed, keeping its last counts:', error);
+      return previous?.others ?? [];
+    }
+  };
+  const refresh = async (previous: AvailabilitySnapshot | null) => {
+    const [lots, others] = await Promise.all([fetchLots(), fetchOthers(previous)]);
+    return { lots, others };
+  };
+
   const app = new Hono().basePath('/api');
 
   app.onError((error, c) => {
@@ -49,16 +67,24 @@ export function createApp({ store, carparks, providers, now }: Deps) {
 
   app.get('/carparks', zValidator('query', carparksQuerySchema, rejectInvalid), async (c) => {
     const { lat, lng, radius } = c.req.valid('query');
-    const availability = await getAvailability({ store, fetchLots, now });
+    const availability = await getAvailability({ store, refresh, now });
     if (!availability) return c.json({ error: "Can't load availability. Try again." }, 503);
 
     const center = { lat, lng };
-    const results = carparks
-      .filter((carpark) => isWithinBox(carpark, center, radius))
-      .map((carpark) => ({ ...carpark, distanceM: Math.round(distanceMeters(center, carpark)) }))
-      .filter((carpark) => carpark.distanceM <= radius)
-      .sort((a, b) => a.distanceM - b.distanceM)
-      .map((carpark) => ({ ...carpark, lots: availability.snapshot.lots[carpark.id] ?? null }));
+    const nearby = <T extends LatLng>(list: readonly T[]) =>
+      list
+        .filter((carpark) => isWithinBox(carpark, center, radius))
+        .map((carpark) => ({ ...carpark, distanceM: Math.round(distanceMeters(center, carpark)) }))
+        .filter((carpark) => carpark.distanceM <= radius);
+    const { lots, others = [] } = availability.snapshot;
+    const results: CarparksResponse['carparks'] = [
+      ...nearby(carparks).map((carpark) => ({
+        ...carpark,
+        source: 'hdb' as const,
+        lots: lots[carpark.id] ?? null,
+      })),
+      ...nearby(others).map((carpark) => ({ ...carpark, source: 'lta' as const })),
+    ].sort((a, b) => a.distanceM - b.distanceM);
 
     const body: CarparksResponse = {
       carparks: results,

@@ -96,20 +96,6 @@
   border-radius: var(--radius-control);
 }
 
-/* Parking time beside the Filters button: compact presets, no label of its own. */
-.duration {
-  display: flex;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.duration .segment span {
-  min-width: var(--touch);
-  padding: 0 var(--space-2);
-}
-
 .hint {
   font-size: var(--text-sm);
   color: var(--text-muted);

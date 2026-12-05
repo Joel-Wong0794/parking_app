@@ -3,7 +3,7 @@ import { loadEnv } from './env.js';
 
 describe('loadEnv', () => {
   it('defaults to live mode on port 8787 with nothing set', () => {
-    expect(loadEnv({})).toEqual({ PROVIDER_MODE: 'live', PORT: 8787 });
+    expect(loadEnv({})).toEqual({ PROVIDER_MODE: 'live', API_PORT: 8787 });
   });
 
   it('treats empty strings (as Vercel stores blank variables) as unset', () => {
@@ -14,6 +14,6 @@ describe('loadEnv', () => {
 
   it('fails fast on an unknown provider mode or a non-numeric port', () => {
     expect(() => loadEnv({ PROVIDER_MODE: 'mock' })).toThrow();
-    expect(() => loadEnv({ PORT: 'eighty' })).toThrow();
+    expect(() => loadEnv({ API_PORT: 'eighty' })).toThrow();
   });
 });

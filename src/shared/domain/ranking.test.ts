@@ -36,6 +36,24 @@ describe('rankCarparks', () => {
     ]);
   });
 
+  it('ranks carparks without a listed price after priced ones, by distance', () => {
+    const items = [
+      item('unlisted-near', { cost: { kind: 'unlisted' }, distanceM: 50 }),
+      item('priced-far', { cost: priced(480), distanceM: 900 }),
+      item('unlisted-far', { cost: { kind: 'unlisted' }, distanceM: 700 }),
+    ];
+    const ranked = rankCarparks(items, 'best-value', defaults);
+    expect(ids(ranked.main)).toEqual(['priced-far', 'unlisted-near', 'unlisted-far']);
+    expect(ranked.unavailable).toEqual([]);
+  });
+
+  it('removes carparks without a listed price when only free parking is wanted', () => {
+    const items = [item('free', { cost: priced(0) }), item('unlisted', { cost: { kind: 'unlisted' } })];
+    const ranked = rankCarparks(items, 'best-value', { ...defaults, freeOnly: true });
+    expect(ids(ranked.main)).toEqual(['free']);
+    expect(ranked.filteredOut).toBe(1);
+  });
+
   it('moves full, unknown and not-allowed carparks to the unavailable group', () => {
     const items = [
       item('ok'),

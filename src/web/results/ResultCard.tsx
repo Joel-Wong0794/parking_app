@@ -3,7 +3,15 @@ import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/ge
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
 import { formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
 import { freeShare } from '../../shared/domain/status';
-import { directionsUrl, formatAddress, formatAgo, formatDistance, formatPrice, wazeUrl } from '../format';
+import {
+  carparkName,
+  directionsUrl,
+  formatAddress,
+  formatAgo,
+  formatDistance,
+  formatPrice,
+  wazeUrl,
+} from '../format';
 import styles from './Results.module.css';
 import { StatusBadge } from './StatusBadge';
 import type { ResultRow } from './useCarparkResults';
@@ -27,6 +35,15 @@ const BASIS_NOTE = {
   night: 'Night parking cap applies.',
 } as const;
 
+const AGENCY_LABEL = { LTA: 'Mall or development', URA: 'URA public carpark' } as const;
+
+/** Big price text and the line under it. */
+function describeCost(cost: ResultRow['cost'], hours: number): { price: string; note: string } {
+  if (cost.kind === 'priced') return { price: formatPrice(cost.cents), note: `Estimated · ${hours}h` };
+  if (cost.kind === 'not-allowed') return { price: 'Not allowed', note: cost.reason };
+  return { price: 'Not listed', note: 'No published rate' };
+}
+
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHover, onShowOnMap }: Props) {
@@ -38,8 +55,10 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
   const updated = row.lots ? parseSgTimestamp(row.lots.updatedAt) : null;
   const now = new Date();
   // A count that exists but is too old to trust: getStatus already made it "unknown".
-  const staleCount = row.lots !== null && row.lots.total > 0 && row.status === 'unknown';
+  const staleCount = row.lots !== null && row.lots.total !== 0 && row.status === 'unknown';
   const caveats = row.cost.kind === 'priced' ? row.cost.caveats : [];
+  const cost = describeCost(row.cost, hours);
+  const total = row.lots?.total ?? null;
 
   // Escape closes Details and returns focus to its toggle (listener only while open).
   useEffect(() => {
@@ -81,7 +100,7 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
       <header className={styles.cardHeader}>
         <h3 id={`title-${row.id}`} className={styles.cardTitle}>
           {rank !== null && <span className={styles.rank}>#{rank}</span>}
-          {formatAddress(row.address)}
+          {carparkName(row)}
         </h3>
         <StatusBadge status={row.status} />
       </header>
@@ -93,11 +112,9 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
               className={`${styles.big} tabular`}
               data-free={(row.cost.kind === 'priced' && row.cost.cents === 0) || undefined}
             >
-              {row.cost.kind === 'priced' ? formatPrice(row.cost.cents) : 'Not allowed'}
+              {cost.price}
             </p>
-            <p className={styles.sub}>
-              {row.cost.kind === 'priced' ? `Estimated · ${hours}h` : row.cost.reason}
-            </p>
+            <p className={styles.sub}>{cost.note}</p>
           </div>
         )}
         <div>
@@ -111,7 +128,7 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
             )}
           </p>
           <p className={`${styles.sub} tabular`}>
-            {row.lots ? `lots free / ${row.lots.total}` : 'Lots unavailable'}
+            {!row.lots ? 'Lots unavailable' : total !== null ? `lots free / ${total}` : 'lots free'}
           </p>
           {updated && (
             <p className={styles.sub}>
@@ -126,7 +143,7 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
         </div>
       </div>
 
-      {row.lots && row.lots.total > 0 && (
+      {row.lots && total !== null && total > 0 && (
         <div className={styles.bar} data-status={row.status} aria-hidden="true">
           <span
             // Fills with the free share, so a fuller bar always means more space.
@@ -136,7 +153,7 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
       )}
 
       <ul className={styles.notes}>
-        {row.gantryHeight !== null && <li>Height limit {row.gantryHeight} m</li>}
+        {row.source === 'hdb' && row.gantryHeight !== null && <li>Height limit {row.gantryHeight} m</li>}
         {origin && <li>{formatDistance(distanceMeters(origin, row))} from you</li>}
         {caveats.length > 0 && <li className={styles.caveat}>Check pricing in Details</li>}
       </ul>
@@ -161,28 +178,39 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
         <dl>
           <Row
             term="Estimated cost"
-            value={
-              row.cost.kind === 'priced' ? `${formatPrice(row.cost.cents)} for ${hours}h` : row.cost.reason
-            }
+            value={row.cost.kind === 'priced' ? `${formatPrice(row.cost.cents)} for ${hours}h` : cost.note}
           />
-          <Row term="Address" value={formatAddress(row.address)} />
-          <Row term="Carpark number" value={row.id} />
-          <Row term="Type" value={formatAddress(row.type)} />
-          <Row term="Parking system" value={formatAddress(row.system)} />
-          <Row term="Short-term parking" value={describeShortTermHours(row.shortTerm)} />
-          <Row term="Free parking" value={describeFreeParking(row.freeParking)} />
-          <Row term="Night parking" value={row.nightParking ? 'Yes' : 'No'} />
-          <Row
-            term="Height limit"
-            value={row.gantryHeight !== null ? `${row.gantryHeight} m` : 'Not recorded'}
-          />
-          <Row term="Total car lots" value={row.lots ? String(row.lots.total) : 'Not available'} />
-          <Row term="Decks" value={row.decks > 0 ? String(row.decks) : 'Not recorded'} />
-          <Row term="Basement" value={row.basement ? 'Yes' : 'No'} />
+          {row.source === 'hdb' ? (
+            <>
+              <Row term="Address" value={formatAddress(row.address)} />
+              <Row term="Carpark number" value={row.id} />
+              <Row term="Type" value={formatAddress(row.type)} />
+              <Row term="Parking system" value={formatAddress(row.system)} />
+              <Row term="Short-term parking" value={describeShortTermHours(row.shortTerm)} />
+              <Row term="Free parking" value={describeFreeParking(row.freeParking)} />
+              <Row term="Night parking" value={row.nightParking ? 'Yes' : 'No'} />
+              <Row
+                term="Height limit"
+                value={row.gantryHeight !== null ? `${row.gantryHeight} m` : 'Not recorded'}
+              />
+              <Row term="Total car lots" value={total !== null ? String(total) : 'Not available'} />
+              <Row term="Decks" value={row.decks > 0 ? String(row.decks) : 'Not recorded'} />
+              <Row term="Basement" value={row.basement ? 'Yes' : 'No'} />
+            </>
+          ) : (
+            <>
+              <Row term="Kind" value={AGENCY_LABEL[row.agency]} />
+              {row.area && <Row term="Area" value={row.area} />}
+            </>
+          )}
           <Row term="Lots updated" value={updated ? formatSgWhen(updated, now) : 'Not available'} />
         </dl>
         <div className={styles.pricing}>
-          <p>Price is an estimate based on standard HDB rates.</p>
+          <p>
+            {row.source === 'hdb'
+              ? 'Price is an estimate based on standard HDB rates.'
+              : 'Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.'}
+          </p>
           {row.cost.kind === 'priced' && <p>{BASIS_NOTE[row.cost.basis]}</p>}
           {caveats.map((caveat) => (
             <p key={caveat} className={styles.caveat}>

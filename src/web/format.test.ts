@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatAddress, formatAgo, formatDistance, formatPrice, formatRadius } from './format';
+import { carparkName, formatAddress, formatAgo, formatDistance, formatPrice, formatRadius } from './format';
 
 describe('format', () => {
   it('title-cases HDB addresses but keeps acronyms', () => {
@@ -41,5 +41,15 @@ describe('format edge cases', () => {
   it('treats a server clock slightly ahead of the device as "just now"', () => {
     const now = new Date('2026-12-01T03:41:00Z');
     expect(formatAgo(new Date('2026-12-01T03:42:00Z'), now)).toBe('Updated just now');
+  });
+});
+
+describe('carparkName', () => {
+  it('title-cases names published in capitals and keeps mixed-case names', () => {
+    expect(carparkName({ source: 'hdb', address: 'BLK 700 ANG MO KIO AVENUE 6' })).toBe(
+      'Blk 700 Ang Mo Kio Avenue 6',
+    );
+    expect(carparkName({ source: 'lta', name: 'ANGULLIA PARK OFF ST' })).toBe('Angullia Park Off St');
+    expect(carparkName({ source: 'lta', name: 'Suntec City' })).toBe('Suntec City');
   });
 });

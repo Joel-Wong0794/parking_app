@@ -24,7 +24,28 @@ export type CarparkInfo = {
 /** Live car-lot availability for one carpark. */
 export type Lots = {
   available: number;
-  total: number;
-  /** Timestamp from data.gov.sg in Singapore time without offset, e.g. "2026-12-01T17:33:41". */
+  /** Null when the feed publishes no total (LTA DataMall). 0 means HDB has no data. */
+  total: number | null;
+  /**
+   * Singapore time without offset, e.g. "2026-12-01T17:33:41". From data.gov.sg for HDB; for LTA
+   * DataMall, which gives no time per carpark, it is when the server fetched the count.
+   */
   updatedAt: string;
+};
+
+/**
+ * A non-HDB carpark from LTA DataMall: a mall or development (agency LTA) or a URA public carpark.
+ * Its details come with each live count; there is no static list and no published rate.
+ */
+export type OtherCarpark = {
+  /** Agency plus LTA's CarParkID, e.g. "LTA-12" or "URA-A0045", so it never clashes with HDB numbers. */
+  id: string;
+  /** LTA's "Development" text, e.g. "Suntec City". */
+  name: string;
+  /** LTA's "Area", e.g. "Marina"; empty for URA carparks. */
+  area: string;
+  agency: 'LTA' | 'URA';
+  lat: number;
+  lng: number;
+  lots: Lots;
 };
