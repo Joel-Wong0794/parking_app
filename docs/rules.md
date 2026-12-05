@@ -14,6 +14,9 @@ Code: `src/shared/domain/status.ts` · Test: `status.test.ts`
 | Plenty      | 20+ lots free and at least 20% of total |
 | Limited     | Anything else                           |
 
+Without a published total (LTA DataMall carparks: malls, developments, URA), the status comes from the
+count alone: 0 Full, 1–4 Almost full, 5–19 Limited, 20+ Plenty. These carparks have no fill bar.
+
 Every status shows a text label and a distinct shape, never colour alone.
 
 The card's bar fills with the share of lots free (`freeShare`), coloured by status, so a fuller bar
@@ -31,6 +34,19 @@ Code: `src/server/providers/datagov.ts` · Test: `datagov.test.ts`
 - A carpark number can appear twice; the most recently updated record wins.
 - Carpark numbers not in `data/carparks.json` are ignored and counted in the logs.
 
+## Parsing LTA DataMall availability
+
+Code: `src/server/providers/lta.ts` · Test: `lta.test.ts`
+
+- Pages through `CarParkAvailabilityv2` 500 records at a time (`$skip`); any failed page fails the fetch.
+- Keeps lot type `C` from agencies `LTA` and `URA`. `HDB` records are skipped: data.gov.sg has their totals.
+- Ids are `<agency>-<CarParkID>` (e.g. `LTA-12`), so they never clash with HDB carpark numbers.
+- Skips records whose `Location` is not "lat lng" inside Singapore, and negative counts. A repeated id
+  keeps the first record.
+- Counts have no time of their own; `updatedAt` is the fetch time.
+- If LTA DataMall fails but data.gov.sg works, HDB stays live and LTA carparks keep their last counts,
+  which turn Unknown after 60 minutes. Without `LTA_ACCOUNT_KEY`, only HDB carparks are listed.
+
 ## Estimated cost
 
 Code: `src/shared/domain/pricing.ts`, rates in `tariffs.ts` · Test: `pricing.test.ts`
@@ -42,6 +58,7 @@ Code: `src/shared/domain/pricing.ts`, rates in `tariffs.ts` · Test: `pricing.te
   night parking. Without a night scheme there is no cap and a caveat is shown.
 - Free parking ("SUN & PH FR 7AM-10.30PM" and similar) makes blocks free on Sundays and public holidays
   inside the window. Unrecognised text is never treated as free; it adds a caveat.
+- LTA DataMall carparks have no published rate: their cost is "Not listed" (`UNLISTED`).
 - Season-only carparks and visits outside short-term hours are "not allowed" and go to the Unavailable group.
 - All times are Singapore time (UTC+8, no daylight saving), whatever the device timezone.
 
@@ -50,6 +67,8 @@ Code: `src/shared/domain/pricing.ts`, rates in `tariffs.ts` · Test: `pricing.te
 Code: `src/shared/domain/ranking.ts` · Test: `ranking.test.ts`
 
 - Unavailable group: Unknown, not allowed, or Full while "Hide full" is on. Sorted by distance.
+- "Not listed" prices sort after every priced carpark in Best value and Cheapest. "Free parking only"
+  and "Night parking" remove them, since neither can be confirmed.
 - Best value: cost, then distance, then most lots free.
 - Cheapest: cost, then most lots free, then distance.
 - Closest: distance, then cost. Most space: lots free, then distance.

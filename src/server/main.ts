@@ -3,6 +3,7 @@ import { loadCarparks } from './carpark-data.js';
 import { loadEnv } from './env.js';
 import { fetchDataGovAvailability } from './providers/datagov.js';
 import { createFixtureProviders } from './providers/fixtures.js';
+import { fetchLtaCarparks } from './providers/lta.js';
 import { createOneMap } from './providers/onemap.js';
 import { createMemoryStore, createStore } from './store.js';
 
@@ -18,8 +19,11 @@ export function createProductionApp() {
 
   const store = createStore(env);
   const oneMap = createOneMap(env, store);
+  const ltaKey = env.LTA_ACCOUNT_KEY;
+  if (!ltaKey) console.warn('LTA_ACCOUNT_KEY not set: listing HDB carparks only.');
   const providers: Providers = {
     fetchLots: () => fetchDataGovAvailability(env.DATA_GOV_SG_API_KEY),
+    fetchOtherCarparks: ltaKey ? () => fetchLtaCarparks(ltaKey) : undefined,
     search: oneMap.search,
     reverse: oneMap.reverse,
   };

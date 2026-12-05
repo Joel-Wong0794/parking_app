@@ -1,7 +1,13 @@
-import type { Lots } from '../shared/domain/carpark.js';
+import type { Lots, OtherCarpark } from '../shared/domain/carpark.js';
 import type { Store } from './store.js';
 
-export type AvailabilitySnapshot = { fetchedAt: string; lots: Record<string, Lots> };
+export type LiveData = {
+  /** HDB car lots from data.gov.sg, by carpark number. */
+  lots: Record<string, Lots>;
+  /** LTA and URA carparks from LTA DataMall. Missing in snapshots saved before LTA was added. */
+  others?: OtherCarpark[];
+};
+export type AvailabilitySnapshot = LiveData & { fetchedAt: string };
 export type AvailabilityResult = { snapshot: AvailabilitySnapshot; stale: boolean };
 
 const SNAPSHOT_KEY = 'availability:snapshot';
@@ -16,18 +22,19 @@ const WAIT_STEPS = 20;
 
 type Deps = {
   store: Store;
-  fetchLots: () => Promise<Record<string, Lots>>;
+  /** Fetches fresh data. `previous` lets a partial failure keep the last good part. */
+  refresh: (previous: AvailabilitySnapshot | null) => Promise<LiveData>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
 };
 
 /**
- * Returns the latest availability, refreshing from data.gov.sg at most once a minute across all
+ * Returns the latest availability, refreshing the live feeds at most once a minute across all
  * function instances. Only the request that wins the lock fetches; others use the current snapshot.
  * Returns null only when no data has ever been loaded and none arrives in time.
  */
 export async function getAvailability(deps: Deps): Promise<AvailabilityResult | null> {
-  const { store, fetchLots } = deps;
+  const { store, refresh } = deps;
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
 
@@ -48,7 +55,10 @@ export async function getAvailability(deps: Deps): Promise<AvailabilityResult | 
   }
 
   try {
-    const fresh: AvailabilitySnapshot = { fetchedAt: new Date(now()).toISOString(), lots: await fetchLots() };
+    const fresh: AvailabilitySnapshot = {
+      ...(await refresh(snapshot)),
+      fetchedAt: new Date(now()).toISOString(),
+    };
     await store.set(SNAPSHOT_KEY, fresh);
     return { snapshot: fresh, stale: false };
   } catch (error) {

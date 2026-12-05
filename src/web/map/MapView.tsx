@@ -2,7 +2,7 @@ import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import type { LatLng } from '../../shared/domain/geo';
 import { STATUS_LABEL } from '../../shared/domain/status';
-import { formatAddress } from '../format';
+import { carparkName } from '../format';
 import { CrosshairIcon } from '../icons';
 import type { ResultRow } from '../results/useCarparkResults';
 import type { GeoFix } from '../search/useGeolocation';
@@ -135,7 +135,7 @@ export function MapView({
       const lots = row.lots ? `${row.lots.available} lots free` : 'lots unavailable';
       L.marker([row.lat, row.lng], {
         icon: pinIcon(row, highlighted),
-        title: `${formatAddress(row.address)}: ${STATUS_LABEL[row.status]}, ${lots}`,
+        title: `${carparkName(row)}: ${STATUS_LABEL[row.status]}, ${lots}`,
         zIndexOffset: highlighted ? 1000 : 0,
         riseOnHover: true,
       })

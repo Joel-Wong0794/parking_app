@@ -12,6 +12,7 @@ import { createFixtureProviders } from './providers/fixtures.js';
 import { ProviderError } from './providers/errors.js';
 import { createOneMap } from './providers/onemap.js';
 import { createMemoryStore } from './store.js';
+import type { OtherCarpark } from '../shared/domain/carpark.js';
 
 const carparks = loadCarparks();
 const AMK_HUB = 'lat=1.3693&lng=103.8484';
@@ -54,6 +55,64 @@ describe('GET /api/carparks', () => {
     const response = await app.request(`/api/carparks?${AMK_HUB}`);
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "Can't load availability. Try again." });
+  });
+});
+
+describe('GET /api/carparks with LTA DataMall carparks', () => {
+  const ltaCarpark = (available: number): OtherCarpark => ({
+    id: 'LTA-99',
+    name: 'Test Mall',
+    area: 'Ang Mo Kio',
+    agency: 'LTA',
+    lat: 1.3695,
+    lng: 103.8486,
+    lots: { available, total: null, updatedAt: '2026-12-05T18:00:00' },
+  });
+
+  it('lists LTA carparks among HDB ones, nearest first, each marked with its source', async () => {
+    const app = appWith({ fetchOtherCarparks: async () => [ltaCarpark(40)] });
+    const body = carparksResponseSchema.parse(
+      await (await app.request(`/api/carparks?${AMK_HUB}&radius=1000`)).json(),
+    );
+    const lta = body.carparks.find((c) => c.id === 'LTA-99');
+    expect(lta).toMatchObject({ source: 'lta', name: 'Test Mall', lots: { available: 40, total: null } });
+    expect(body.carparks.filter((c) => c.source === 'hdb').length).toBeGreaterThan(5);
+    const distances = body.carparks.map((c) => c.distanceM);
+    expect(distances).toEqual([...distances].sort((a, b) => a - b));
+  });
+
+  it('leaves out LTA carparks outside the radius', async () => {
+    const far = { ...ltaCarpark(40), lat: 1.29, lng: 103.85 };
+    const app = appWith({ fetchOtherCarparks: async () => [far] });
+    const body = carparksResponseSchema.parse(await (await app.request(`/api/carparks?${AMK_HUB}`)).json());
+    expect(body.carparks.some((c) => c.source === 'lta')).toBe(false);
+  });
+
+  it('keeps HDB data live and reuses the last LTA counts when LTA DataMall fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let clock = Date.parse('2026-12-05T10:00:00Z');
+    const fetchOtherCarparks = vi
+      .fn<() => Promise<OtherCarpark[]>>()
+      .mockResolvedValueOnce([ltaCarpark(40)])
+      .mockRejectedValue(new Error('LTA down'));
+    const app = createApp({
+      store: createMemoryStore(() => clock),
+      carparks,
+      providers: { ...createFixtureProviders(), fetchOtherCarparks },
+      now: () => clock,
+    });
+    await app.request(`/api/carparks?${AMK_HUB}`);
+    clock += 61_000;
+    const body = carparksResponseSchema.parse(await (await app.request(`/api/carparks?${AMK_HUB}`)).json());
+    expect(fetchOtherCarparks).toHaveBeenCalledTimes(2);
+    expect(body.availability.stale).toBe(false);
+    expect(body.carparks.find((c) => c.id === 'LTA-99')?.lots).toMatchObject({ available: 40 });
+  });
+
+  it('lists HDB carparks only when LTA DataMall is not set up', async () => {
+    const app = appWith({ fetchOtherCarparks: undefined });
+    const body = carparksResponseSchema.parse(await (await app.request(`/api/carparks?${AMK_HUB}`)).json());
+    expect(body.carparks.every((c) => c.source === 'hdb')).toBe(true);
   });
 });
 

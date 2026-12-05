@@ -20,6 +20,24 @@ describe('getStatus', () => {
   });
 });
 
+describe('getStatus without a published total (LTA and URA carparks)', () => {
+  it.each([
+    [0, 'full'],
+    [1, 'almost-full'],
+    [4, 'almost-full'],
+    [5, 'limited'],
+    [19, 'limited'],
+    [20, 'plenty'],
+    [400, 'plenty'],
+  ] as const)('%i lots free → %s', (available, expected) => {
+    expect(getStatus({ available, total: null }, now)).toBe(expected);
+  });
+
+  it('is still unknown once the count is more than 60 minutes old', () => {
+    expect(getStatus({ available: 50, total: null, updatedAt: '2026-12-02T08:59:59' }, now)).toBe('unknown');
+  });
+});
+
 describe('getStatus with an old count', () => {
   const lots = (updatedAt: string) => ({ available: 50, total: 100, updatedAt });
 
@@ -48,5 +66,6 @@ describe('freeShare', () => {
     expect(freeShare({ available: -3, total: 100 })).toBe(0);
     expect(freeShare({ available: 120, total: 100 })).toBe(1);
     expect(freeShare({ available: 5, total: 0 })).toBe(0);
+    expect(freeShare({ available: 5, total: null })).toBe(0);
   });
 });

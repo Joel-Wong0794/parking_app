@@ -2,7 +2,8 @@
 
 Phone-first web app that answers: **"Where can I park near X for the next N hours, how much will it
 cost, and is there space right now?"** It ranks nearby HDB carparks in Singapore by estimated cost,
-distance and live free lots, and opens the chosen one in Google Maps or Waze.
+distance and live free lots, lists malls, developments and URA carparks with their live free lots, and
+opens the chosen one in Google Maps or Waze.
 
 It installs to a phone's home screen as a Progressive Web App (PWA). The name is a placeholder: to
 rename, change `src/web/brand.ts`, the `<title>` in `index.html`, and this README.
@@ -39,8 +40,9 @@ First time running e2e or icons: `npx playwright install chromium`.
 ## How it is built
 
 ```
-Phone (React PWA)  ──/api/*──►  Vercel Function (Hono)  ──►  data.gov.sg (live lots)
-  src/web                         src/server               ──►  OneMap (address search)
+Phone (React PWA)  ──/api/*──►  Vercel Function (Hono)  ──►  data.gov.sg (HDB live lots)
+  src/web                         src/server               ──►  LTA DataMall (mall/URA live lots)
+                                                           ──►  OneMap (address search)
       └──── both import src/shared (pure rules + API schemas) ────┘
                                        └──►  Upstash Redis (shared state)
 ```
@@ -49,8 +51,8 @@ Phone (React PWA)  ──/api/*──►  Vercel Function (Hono)  ──►  dat
   distance). Pure functions: no network, no clock, no environment. Most tests live here.
 - **`src/shared/api-schemas.ts`**: the API contract (zod). Change the API here first.
 - **`src/server`**: thin Hono routes, one file per external provider (`providers/`), and `store.ts`
-  for shared state. `availability.ts` makes sure data.gov.sg is fetched at most once a minute across
-  all function instances.
+  for shared state. `availability.ts` makes sure the live feeds are fetched at most once a minute
+  across all function instances.
 - **`src/web`**: React app by feature (`search/`, `results/`, `filters/`, `map/`). Cost, status and
   sort are computed on the phone, so changing duration or filters never waits for the network.
 - **`data/carparks.json`**: 2,276 HDB carparks with converted coordinates, one per line for readable
@@ -66,8 +68,9 @@ the original prototype spec is [docs/v1-build-instructions.md](docs/v1-build-ins
 2. Add **Upstash Redis** from Vercel → Storage / Marketplace (free tier, Singapore region) and connect
    it to the project. It sets `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_*`).
    Without it each function instance keeps its own state and the once-a-minute limit is not shared.
-3. In Project → Settings → Environment Variables add `ONEMAP_ACCESS_TOKEN` (and optionally
-   `DATA_GOV_SG_API_KEY`) for Production and Preview. The OneMap token expires about every 3 days:
+3. In Project → Settings → Environment Variables add `ONEMAP_ACCESS_TOKEN` and `LTA_ACCOUNT_KEY` (and
+   optionally `DATA_GOV_SG_API_KEY`) for Production and Preview. Without `LTA_ACCOUNT_KEY` the app lists
+   HDB carparks only. The OneMap token expires about every 3 days:
    replace it and redeploy when address search stops working. To have it renewed automatically, set
    `ONEMAP_EMAIL` and `ONEMAP_PASSWORD` instead. Never put real values in `.env.example` or any
    committed file.
@@ -104,11 +107,12 @@ One-time repository settings:
 
 ## Data sources and terms
 
-| Source                                                                                           | Used for                           | Notes                       |
-| ------------------------------------------------------------------------------------------------ | ---------------------------------- | --------------------------- |
-| [HDB Carpark Availability](https://data.gov.sg/datasets/d_ca933a644e55d34fe21f28b8052fac63/view) | Live car lots, every minute        | Singapore Open Data Licence |
-| [HDB Carpark Information](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view)  | Address, type, hours, location     | Singapore Open Data Licence |
-| [OneMap](https://www.onemap.gov.sg/docs/)                                                        | Map tiles, search, reverse geocode | Attribution always shown    |
+| Source                                                                                                 | Used for                                               | Notes                                                                                                   |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| [HDB Carpark Availability](https://data.gov.sg/datasets/d_ca933a644e55d34fe21f28b8052fac63/view)       | Live car lots, every minute                            | Singapore Open Data Licence                                                                             |
+| [HDB Carpark Information](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view)        | Address, type, hours, location                         | Singapore Open Data Licence                                                                             |
+| [LTA DataMall Carpark Availability](https://datamall.lta.gov.sg/content/datamall/en/dynamic-data.html) | Live car lots for malls, developments and URA carparks | [LTA API terms](https://datamall.lta.gov.sg/content/datamall/en/api-terms-of-service.html); account key |
+| [OneMap](https://www.onemap.gov.sg/docs/)                                                              | Map tiles, search, reverse geocode                     | Attribution always shown                                                                                |
 
 Verified on 1 Dec 2026: the availability and carpark-information endpoints need no key; OneMap map
 tiles need no token; **OneMap search and reverse geocoding now require a token**. Re-check terms
@@ -116,7 +120,10 @@ before any public or commercial launch.
 
 ## Known limitations
 
-- Only HDB carparks. Prices are estimates from the standard HDB tariff in `src/shared/domain/tariffs.ts`,
+- LTA DataMall carparks (malls, developments, URA) show live free lots only: no total, rates or opening
+  hours, so their price is "Not listed" and they rank after priced carparks. LTA gives no time per
+  count, so "Updated" is when the server fetched it.
+- Prices exist for HDB carparks only. They are estimates from the standard HDB tariff in `src/shared/domain/tariffs.ts`,
   which has **not yet been re-verified against hdb.gov.sg**; 2027 public holidays are provisional.
 - The central-area list is HDB's published list of 16 carparks, maintained by hand.
 - Walking time is straight-line distance at 80 m per minute, not a routed walk.

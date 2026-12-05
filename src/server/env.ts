@@ -8,12 +8,13 @@ const envSchema = z.object({
   ONEMAP_PASSWORD: optional,
   ONEMAP_ACCESS_TOKEN: optional,
   DATA_GOV_SG_API_KEY: optional,
+  LTA_ACCOUNT_KEY: optional,
   UPSTASH_REDIS_REST_URL: optional,
   UPSTASH_REDIS_REST_TOKEN: optional,
   // Names used by some Vercel Marketplace Upstash integrations.
   KV_REST_API_URL: optional,
   KV_REST_API_TOKEN: optional,
-  PORT: z.coerce.number().int().default(8787),
+  API_PORT: z.coerce.number().int().default(8787),
 });
 
 export type Env = z.infer<typeof envSchema>;
