@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import type { CarparkResult, CarparksResponse } from '../../shared/api-schemas';
 import { distanceMeters, roundCoord } from '../../shared/domain/geo';
+import { estimateMallCost } from '../../shared/domain/mall-rates';
 import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/pricing';
 import { rankCarparks, type Rankable } from '../../shared/domain/ranking';
 import { fromSgLocalInput } from '../../shared/domain/sg-time';
 import { getStatus } from '../../shared/domain/status';
+import { TARIFFS } from '../../shared/domain/tariffs';
 import { fetchCarparks } from '../api';
 import { areaCenter, areaRadius, isInArea, type MapArea } from '../map/area';
 import type { SearchState } from '../useSearchState';
@@ -67,8 +69,9 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       ...carpark,
       status: getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
-      // LTA DataMall publishes no rates or night schemes, so those carparks never match "Night parking".
-      cost: carpark.source === 'hdb' ? estimateCost(carpark, startAt, hours) : UNLISTED,
+      cost:
+        carpark.source === 'hdb' ? estimateCost(carpark, startAt, hours) : mallCost(carpark, startAt, hours),
+      // Malls and URA carparks have no HDB night scheme, so they never match "Night parking".
       nightParking: carpark.source === 'hdb' && carpark.nightParking,
     }));
     return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly });
@@ -85,4 +88,14 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
     dataUpdatedAt: query.dataUpdatedAt,
     refetch: query.refetch,
   };
+}
+
+/** Mall and URA carparks: an estimate from their OneMotoring rates when the text can be priced. */
+function mallCost(
+  carpark: Extract<CarparkResult, { source: 'lta' }>,
+  start: Date,
+  hours: number,
+): CostEstimate {
+  const cents = carpark.rates && estimateMallCost(carpark.rates, start, hours, TARIFFS.publicHolidays);
+  return typeof cents === 'number' ? { kind: 'priced', cents, basis: 'listed', caveats: [] } : UNLISTED;
 }

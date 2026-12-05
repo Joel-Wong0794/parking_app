@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { CarparkInfo, Lots, OtherCarpark } from './domain/carpark.js';
 import { SINGAPORE_BOUNDS } from './domain/geo.js';
+import type { MallRates } from './domain/mall-rates.js';
 import { DEFAULT_RADIUS, MAX_RADIUS } from './search-options.js';
 
 const latitude = z.coerce.number().min(SINGAPORE_BOUNDS.minLat).max(SINGAPORE_BOUNDS.maxLat);
@@ -66,8 +67,24 @@ export const hdbCarparkResultSchema = carparkInfoSchema.extend({
   lots: lotsSchema.nullable(),
 });
 
-/** A mall, development or URA carpark from LTA DataMall: live count only, no rates or hours. */
-export const otherCarparkResultSchema = otherCarparkSchema.extend({ source: z.literal('lta'), distanceM });
+export const mallRatesSchema = z.object({
+  name: z.string(),
+  pageUrl: z.string(),
+  weekday: z.string(),
+  weekdayEvening: z.string(),
+  saturday: z.string(),
+  sunday: z.string(),
+});
+
+/**
+ * A mall, development or URA carpark from LTA DataMall: a live count without a total. `rates` is its
+ * LTA OneMotoring listing, or null when OneMotoring has none matching its name.
+ */
+export const otherCarparkResultSchema = otherCarparkSchema.extend({
+  source: z.literal('lta'),
+  distanceM,
+  rates: mallRatesSchema.nullable(),
+});
 
 export const carparkResultSchema = z.discriminatedUnion('source', [
   hdbCarparkResultSchema,
@@ -107,3 +124,4 @@ export type ReverseResponse = z.infer<typeof reverseResponseSchema>;
 export const carparkInfoFits: z.ZodType<CarparkInfo> = carparkInfoSchema;
 export const lotsFits: z.ZodType<Lots> = lotsSchema;
 export const otherCarparkFits: z.ZodType<OtherCarpark> = otherCarparkSchema;
+export const mallRatesFits: z.ZodType<MallRates> = mallRatesSchema;

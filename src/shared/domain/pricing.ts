@@ -3,12 +3,16 @@ import { describeShortTermHours, isInWindow, parseFreeParking, parseShortTermHou
 import { toSgLocal } from './sg-time.js';
 import { TARIFFS, type Tariffs } from './tariffs.js';
 
-export type CostBasis = 'free' | 'standard' | 'central' | 'night';
+/** 'listed': from a carpark's own rates on LTA OneMotoring (malls), not the HDB tariff. */
+export type CostBasis = 'free' | 'standard' | 'central' | 'night' | 'listed';
 
 export type CostEstimate =
   | { kind: 'priced'; cents: number; basis: CostBasis; caveats: string[] }
   | { kind: 'not-allowed'; reason: string }
-  /** No published rate to estimate from (LTA and URA carparks). Ranked after priced carparks. */
+  /**
+   * No rate to estimate from: no OneMotoring listing, or a listing too complex to price (its text is then
+   * shown in Details). Ranked after priced carparks.
+   */
   | { kind: 'unlisted' };
 
 export const UNLISTED: CostEstimate = { kind: 'unlisted' };

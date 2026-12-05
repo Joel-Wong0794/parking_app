@@ -3,7 +3,7 @@
   "regions": ["sin1"],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "data/carparks.json"
+      "includeFiles": "data/{carparks,mall-rates}.json"
     }
   },
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }]

@@ -58,9 +58,25 @@ Code: `src/shared/domain/pricing.ts`, rates in `tariffs.ts` · Test: `pricing.te
   night parking. Without a night scheme there is no cap and a caveat is shown.
 - Free parking ("SUN & PH FR 7AM-10.30PM" and similar) makes blocks free on Sundays and public holidays
   inside the window. Unrecognised text is never treated as free; it adds a caveat.
-- LTA DataMall carparks have no published rate: their cost is "Not listed" (`UNLISTED`).
+- LTA DataMall carparks are priced from their LTA OneMotoring listing (see below) when one matches;
+  otherwise their cost is "Not listed" (`UNLISTED`).
 - Season-only carparks and visits outside short-term hours are "not allowed" and go to the Unavailable group.
 - All times are Singapore time (UTC+8, no daylight saving), whatever the device timezone.
+
+## Mall rates from LTA OneMotoring
+
+Code: `src/shared/domain/mall-rates.ts`, data in `data/mall-rates.json` · Test: `mall-rates.test.ts`
+
+- Rates are recorded with `npm run data:mall-rates` (OneMotoring's text, unchanged) and matched to
+  DataMall carparks by name: case, punctuation, a leading "The" and "Shopping Centre"/"Mall"/"Building"
+  are ignored, plus a short alias list (e.g. "VivoCity P2" → "Vivocity"). No match → "Not listed".
+- The day type is taken at the start of the visit: Sunday or public holiday, Saturday, or weekday.
+  "Same as weekdays" and "Same as Saturday" are followed. Weekday rates combine both weekday columns.
+- An estimate is given only when the whole visit falls inside one listed time band and that band's rule
+  is one of: per entry, per hour, per N minutes, per minute, or a first-hour(s) price plus a price per
+  later block. Anything else (day-of-week splits, caps, surcharges, a visit crossing bands) shows
+  "See rates" and the listed text in Details instead of a guess.
+- Every mall card links to its OneMotoring page, and the map credits "Rates: LTA OneMotoring".
 
 ## Ranking
 

@@ -10,6 +10,7 @@ import {
 } from '../shared/api-schemas.js';
 import type { CarparkInfo, Lots, OtherCarpark } from '../shared/domain/carpark.js';
 import { distanceMeters, isWithinBox, type LatLng } from '../shared/domain/geo.js';
+import { createRatesLookup, type MallRates } from '../shared/domain/mall-rates.js';
 import { getAvailability, type AvailabilitySnapshot } from './availability.js';
 import { NotConfiguredError, ProviderError } from './providers/errors.js';
 import type { Store } from './store.js';
@@ -22,15 +23,23 @@ export type Providers = {
   reverse(point: LatLng): Promise<string | null>;
 };
 
-type Deps = { store: Store; carparks: CarparkInfo[]; providers: Providers; now?: () => number };
+type Deps = {
+  store: Store;
+  carparks: CarparkInfo[];
+  /** LTA OneMotoring rates, matched to DataMall carparks by name. */
+  mallRates?: MallRates[];
+  providers: Providers;
+  now?: () => number;
+};
 
 const rejectInvalid = (result: { success: boolean }, c: Context) => {
   if (!result.success) return c.json({ error: 'Invalid request' }, 400);
 };
 
 /** All API routes. Positions are never logged. */
-export function createApp({ store, carparks, providers, now }: Deps) {
+export function createApp({ store, carparks, mallRates = [], providers, now }: Deps) {
   const knownIds = new Set(carparks.map((carpark) => carpark.id));
+  const ratesFor = createRatesLookup(mallRates);
 
   const fetchLots = async () => {
     const lots = await providers.fetchLots();
@@ -83,7 +92,11 @@ export function createApp({ store, carparks, providers, now }: Deps) {
         source: 'hdb' as const,
         lots: lots[carpark.id] ?? null,
       })),
-      ...nearby(others).map((carpark) => ({ ...carpark, source: 'lta' as const })),
+      ...nearby(others).map((carpark) => ({
+        ...carpark,
+        source: 'lta' as const,
+        rates: ratesFor(carpark.name),
+      })),
     ].sort((a, b) => a.distanceM - b.distanceM);
 
     const body: CarparksResponse = {

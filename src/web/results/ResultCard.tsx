@@ -33,14 +33,17 @@ const BASIS_NOTE = {
   standard: 'Standard HDB rate.',
   central: 'Central-area rate applies for part of this visit.',
   night: 'Night parking cap applies.',
+  listed: 'Estimated from the rates listed on LTA OneMotoring.',
 } as const;
 
 const AGENCY_LABEL = { LTA: 'Mall or development', URA: 'URA public carpark' } as const;
 
 /** Big price text and the line under it. */
-function describeCost(cost: ResultRow['cost'], hours: number): { price: string; note: string } {
+function describeCost(row: ResultRow, hours: number): { price: string; note: string } {
+  const { cost } = row;
   if (cost.kind === 'priced') return { price: formatPrice(cost.cents), note: `Estimated · ${hours}h` };
   if (cost.kind === 'not-allowed') return { price: 'Not allowed', note: cost.reason };
+  if (row.source === 'lta' && row.rates) return { price: 'See rates', note: 'Listed in Details' };
   return { price: 'Not listed', note: 'No published rate' };
 }
 
@@ -57,7 +60,7 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
   // A count that exists but is too old to trust: getStatus already made it "unknown".
   const staleCount = row.lots !== null && row.lots.total !== 0 && row.status === 'unknown';
   const caveats = row.cost.kind === 'priced' ? row.cost.caveats : [];
-  const cost = describeCost(row.cost, hours);
+  const cost = describeCost(row, hours);
   const total = row.lots?.total ?? null;
 
   // Escape closes Details and returns focus to its toggle (listener only while open).
@@ -201,6 +204,16 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
             <>
               <Row term="Kind" value={AGENCY_LABEL[row.agency]} />
               {row.area && <Row term="Area" value={row.area} />}
+              {row.rates && (
+                <>
+                  <Row term="Weekdays" value={row.rates.weekday} />
+                  {row.rates.weekdayEvening !== '-' && (
+                    <Row term="Weekday evenings" value={row.rates.weekdayEvening} />
+                  )}
+                  <Row term="Saturdays" value={row.rates.saturday} />
+                  <Row term="Sundays and holidays" value={row.rates.sunday} />
+                </>
+              )}
             </>
           )}
           <Row term="Lots updated" value={updated ? formatSgWhen(updated, now) : 'Not available'} />
@@ -209,8 +222,17 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
           <p>
             {row.source === 'hdb'
               ? 'Price is an estimate based on standard HDB rates.'
-              : 'Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.'}
+              : row.rates
+                ? 'Live lots from LTA DataMall. Rates as listed on LTA OneMotoring; carparks can change them without notice, so check the signs at the entrance.'
+                : 'Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.'}
           </p>
+          {row.source === 'lta' && row.rates && (
+            <p>
+              <a href={row.rates.pageUrl} target="_blank" rel="noopener noreferrer">
+                See rates on OneMotoring
+              </a>
+            </p>
+          )}
           {row.cost.kind === 'priced' && <p>{BASIS_NOTE[row.cost.basis]}</p>}
           {caveats.map((caveat) => (
             <p key={caveat} className={styles.caveat}>
