@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import type { CarparkResult, CarparksResponse } from '../../shared/api-schemas';
 import { distanceMeters, roundCoord } from '../../shared/domain/geo';
+import { estimateMallCost } from '../../shared/domain/mall-rates';
 import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/pricing';
 import { rankCarparks, type Rankable } from '../../shared/domain/ranking';
 import { fromSgLocalInput } from '../../shared/domain/sg-time';
@@ -90,12 +91,16 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
   };
 }
 
-/** URA carparks are priced from URA's rates; malls have no published rate. */
+/** URA carparks are priced from URA's own rates; others (and URA carparks URA has none for) from OneMotoring. */
 function otherCost(
   carpark: Extract<CarparkResult, { source: 'lta' }>,
   start: Date,
   hours: number,
 ): CostEstimate {
   const cents = carpark.uraRates && estimateUraCost(carpark.uraRates, start, hours, TARIFFS.publicHolidays);
-  return typeof cents === 'number' ? { kind: 'priced', cents, basis: 'ura', caveats: [] } : UNLISTED;
+  if (typeof cents === 'number') return { kind: 'priced', cents, basis: 'ura', caveats: [] };
+  const listed = carpark.rates && estimateMallCost(carpark.rates, start, hours, TARIFFS.publicHolidays);
+  return typeof listed === 'number'
+    ? { kind: 'priced', cents: listed, basis: 'listed', caveats: [] }
+    : UNLISTED;
 }

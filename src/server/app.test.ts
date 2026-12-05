@@ -109,6 +109,31 @@ describe('GET /api/carparks with LTA DataMall carparks', () => {
     expect(byId('LTA-99')).toMatchObject({ uraRates: null });
   });
 
+  it('attaches OneMotoring rates to carparks whose name matches, and null to the rest', async () => {
+    const mallRates = [
+      {
+        name: 'The Test Mall',
+        pageUrl: 'https://example.test/rates.1.html',
+        weekday: '$2.00 per entry',
+        weekdayEvening: '-',
+        saturday: 'Same as weekdays',
+        sunday: 'Same as weekdays',
+      },
+    ];
+    const other = { ...ltaCarpark(5), id: 'LTA-100', name: 'Other Place' };
+    const app = createApp({
+      store: createMemoryStore(),
+      carparks,
+      mallRates,
+      providers: { ...createFixtureProviders(), fetchOtherCarparks: async () => [ltaCarpark(40), other] },
+    });
+    const body = carparksResponseSchema.parse(
+      await (await app.request(`/api/carparks?${AMK_HUB}&radius=1000`)).json(),
+    );
+    expect(body.carparks.find((c) => c.id === 'LTA-99')).toMatchObject({ rates: { name: 'The Test Mall' } });
+    expect(body.carparks.find((c) => c.id === 'LTA-100')).toMatchObject({ rates: null });
+  });
+
   it('leaves out LTA carparks outside the radius', async () => {
     const far = { ...ltaCarpark(40), lat: 1.29, lng: 103.85 };
     const app = appWith({ fetchOtherCarparks: async () => [far] });

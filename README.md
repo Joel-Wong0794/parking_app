@@ -23,18 +23,19 @@ Live availability works without any account; address search needs a token from a
 
 "Use my location" needs HTTPS (or `localhost`). Vercel provides HTTPS.
 
-| Command                  | What it does                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `npm run dev`            | API (port 8787) and web app (port 5173) with live data                          |
-| `npm run dev:fixture`    | Same, offline from `data/fixtures`                                              |
-| `npm run check`          | Lint, format check, type check, unit tests                                      |
-| `npm run e2e`            | Browser tests on phone viewports (fixture data), with axe scans                 |
-| `npm run build`          | Production build of the web app into `dist/`                                    |
-| `npm run data:carparks`  | Re-download HDB carpark details into `data/carparks.json`                       |
-| `npm run data:fixtures`  | Re-record the offline availability sample                                       |
-| `npm run data:ura-rates` | Re-record URA carpark rates into `data/ura-rates.json` (needs `URA_ACCESS_KEY`) |
-| `npm run icons`          | Re-render PNG app icons from `public/icons/icon.svg`                            |
-| `npm run smoke -- URL`   | Check a deployed site end to end (shell, API, live lots)                        |
+| Command                   | What it does                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `npm run dev`             | API (port 8787) and web app (port 5173) with live data                          |
+| `npm run dev:fixture`     | Same, offline from `data/fixtures`                                              |
+| `npm run check`           | Lint, format check, type check, unit tests                                      |
+| `npm run e2e`             | Browser tests on phone viewports (fixture data), with axe scans                 |
+| `npm run build`           | Production build of the web app into `dist/`                                    |
+| `npm run data:carparks`   | Re-download HDB carpark details into `data/carparks.json`                       |
+| `npm run data:fixtures`   | Re-record the offline availability sample                                       |
+| `npm run data:ura-rates`  | Re-record URA carpark rates into `data/ura-rates.json` (needs `URA_ACCESS_KEY`) |
+| `npm run data:mall-rates` | Re-record mall rates from LTA OneMotoring into `data/mall-rates.json`           |
+| `npm run icons`           | Re-render PNG app icons from `public/icons/icon.svg`                            |
+| `npm run smoke -- URL`    | Check a deployed site end to end (shell, API, live lots)                        |
 
 First time running e2e or icons: `npx playwright install chromium`.
 
@@ -108,13 +109,14 @@ One-time repository settings:
 
 ## Data sources and terms
 
-| Source                                                                                                 | Used for                                               | Notes                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [HDB Carpark Availability](https://data.gov.sg/datasets/d_ca933a644e55d34fe21f28b8052fac63/view)       | Live car lots, every minute                            | Singapore Open Data Licence                                                                                                                      |
-| [HDB Carpark Information](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view)        | Address, type, hours, location                         | Singapore Open Data Licence                                                                                                                      |
-| [LTA DataMall Carpark Availability](https://datamall.lta.gov.sg/content/datamall/en/dynamic-data.html) | Live car lots for malls, developments and URA carparks | [LTA API terms](https://datamall.lta.gov.sg/content/datamall/en/api-terms-of-service.html); account key                                          |
-| [URA Data Service: Car Park List and Rates](https://www.ura.gov.sg/maps/api/)                          | Car rates for URA public carparks                      | [URA API terms](https://www.ura.gov.sg/eservices-info/maps/api-terms-of-service/) (Singapore Open Data Licence); access key; credited on the map |
-| [OneMap](https://www.onemap.gov.sg/docs/)                                                              | Map tiles, search, reverse geocode                     | Attribution always shown                                                                                                                         |
+| Source                                                                                                                                         | Used for                                               | Notes                                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [HDB Carpark Availability](https://data.gov.sg/datasets/d_ca933a644e55d34fe21f28b8052fac63/view)                                               | Live car lots, every minute                            | Singapore Open Data Licence                                                                                                                      |
+| [HDB Carpark Information](https://data.gov.sg/datasets/d_23f946fa557947f93a8043bbef41dd09/view)                                                | Address, type, hours, location                         | Singapore Open Data Licence                                                                                                                      |
+| [LTA DataMall Carpark Availability](https://datamall.lta.gov.sg/content/datamall/en/dynamic-data.html)                                         | Live car lots for malls, developments and URA carparks | [LTA API terms](https://datamall.lta.gov.sg/content/datamall/en/api-terms-of-service.html); account key                                          |
+| [URA Data Service: Car Park List and Rates](https://www.ura.gov.sg/maps/api/)                                                                  | Car rates for URA public carparks                      | [URA API terms](https://www.ura.gov.sg/eservices-info/maps/api-terms-of-service/) (Singapore Open Data Licence); access key; credited on the map |
+| [OneMap](https://www.onemap.gov.sg/docs/)                                                                                                      | Map tiles, search, reverse geocode                     | Attribution always shown                                                                                                                         |
+| [LTA OneMotoring parking rates](https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.1.html) | Rates for malls and developments                       | Recorded by hand; LTA's terms ask for written permission to republish, **not obtained** (decision 008)                                           |
 
 Verified on 1 Dec 2026: the availability and carpark-information endpoints need no key; OneMap map
 tiles need no token; **OneMap search and reverse geocoding now require a token**. Re-check terms
@@ -125,8 +127,10 @@ before any public or commercial launch.
 - LTA DataMall carparks (malls, developments, URA) have live free lots but no total or opening hours.
   LTA gives no time per count, so "Updated" is when the server fetched it.
 - URA carparks are priced from URA's rates as recorded in `data/ura-rates.json`; re-run
-  `npm run data:ura-rates` when URA revises them. Malls have no licensed rate source and stay "Not
-  listed" (decision 003).
+  `npm run data:ura-rates` when URA revises them.
+- Mall prices come from OneMotoring rates recorded on the date in `data/mall-rates.json`; they go stale
+  until re-recorded. About two-thirds of mall visits get an estimate; the rest show "See rates".
+- **OneMotoring rates are used without LTA's written permission** (decision 008).
 - HDB prices are estimates from the standard HDB tariff in `src/shared/domain/tariffs.ts`,
   which has **not yet been re-verified against hdb.gov.sg**; 2027 public holidays are provisional.
 - The central-area list is HDB's published list of 16 carparks, maintained by hand.
