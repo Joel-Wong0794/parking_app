@@ -62,14 +62,14 @@ const tileUrl = (dark: boolean) =>
 
 // Pin HTML only ever contains numbers and fixed status keys, never user or provider text.
 const pinIcon = (row: ResultRow, highlighted: boolean) => {
-  const pin = `<span class="pw-pin" data-status="${row.status}"${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`;
-  // Malls and developments get a pointed hexagon, so they stand apart from HDB and URA carparks.
+  // Malls and developments get a shopping-bag handle on top, so they stand apart from HDB and URA.
   const mall = row.source === 'lta' && row.agency === 'LTA';
   return L.divIcon({
     className: 'pw-pin-anchor',
-    html: mall ? `<span class="pw-mall"${highlighted ? ' data-selected' : ''}>${pin}</span>` : pin,
-    iconSize: mall ? [54, 26] : [44, 26],
-    iconAnchor: mall ? [27, 13] : [22, 13],
+    html: `<span class="pw-pin" data-status="${row.status}"${mall ? ' data-mall' : ''}${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`,
+    // The handle adds 7px above the pin; the anchor stays at the pin's centre.
+    iconSize: mall ? [44, 33] : [44, 26],
+    iconAnchor: mall ? [22, 20] : [22, 13],
   });
 };
 
