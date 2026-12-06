@@ -4,7 +4,7 @@ import { roundCoord } from '../shared/domain/geo';
 import { formatSgWhen } from '../shared/domain/sg-time';
 import { fetchAddressLabel } from './api';
 import { formatRadius } from './format';
-import type { Coverage, MapArea } from './map/area';
+import { areaCenter, type Coverage, type MapArea } from './map/area';
 import styles from './App.module.css';
 import { APP_NAME } from './brand';
 import { DurationPicker } from './filters/DurationPicker';
@@ -23,6 +23,12 @@ import { useSearchState, type Destination } from './useSearchState';
 type View = 'list' | 'map';
 type AreaChoice = { area: MapArea; destination: Destination | null; radius: number };
 
+const MAP_AREA_LABEL = 'Map area';
+
+/** Destinations are re-read from the URL, so compare what they are, not which object they are. */
+const sameDestination = (a: Destination | null, b: Destination | null) =>
+  a === b || (a !== null && b !== null && a.lat === b.lat && a.lng === b.lng && a.label === b.label);
+
 export function App() {
   const [state, update] = useSearchState();
   const [origin, setOrigin] = useState<GeoFix | null>(null);
@@ -34,7 +40,9 @@ export function App() {
   // with, so a new search, a radius change or the back button returns to "around the destination".
   const [areaChoice, setAreaChoice] = useState<AreaChoice | null>(null);
   const area =
-    areaChoice?.destination === destination && areaChoice.radius === state.radius ? areaChoice.area : null;
+    areaChoice && sameDestination(areaChoice.destination, destination) && areaChoice.radius === state.radius
+      ? areaChoice.area
+      : null;
   const isPhone = useMediaQuery('(max-width: 767px)');
   const { supported: canLocate, locating, error: locationError, locate, clearError } = useGeolocation();
   const results = useCarparkResults(state, area);
@@ -48,9 +56,19 @@ export function App() {
   const searchArea = useCallback(
     (next: MapArea) => {
       setSelectedId(null);
-      setAreaChoice({ area: next, destination, radius: state.radius });
+      // Before any search there is no destination: the area's centre becomes one, so the list, walking
+      // distances and the URL work as they do after a search.
+      const center = areaCenter(next);
+      const target: Destination = destination ?? {
+        lat: roundCoord(center.lat),
+        lng: roundCoord(center.lng),
+        label: MAP_AREA_LABEL,
+        source: 'search',
+      };
+      if (!destination) update({ destination: target });
+      setAreaChoice({ area: next, destination: target, radius: state.radius });
     },
-    [destination, state.radius],
+    [destination, state.radius, update],
   );
 
   const selectPlace = useCallback(

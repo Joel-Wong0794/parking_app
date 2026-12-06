@@ -112,6 +112,22 @@ test('the map uses OneMap tiles only and a pin opens its card', async ({ page })
   expect([...tileHosts].filter((host) => host !== 'www.onemap.gov.sg')).toEqual([]);
 });
 
+test('before any search, zooming the map in offers to show carparks in that area', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Zoom in to show carparks here' })).toBeDisabled();
+  const showArea = page.getByRole('button', { name: 'Show carparks in this area' });
+  // Leaflet ignores clicks while a zoom animation runs, so zoom one step at a time until the area is small enough.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await expect(showArea).toBeEnabled({ timeout: 1000 });
+  }).toPass();
+  await showArea.click();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await expect(page.getByText('Showing every carpark in the map area you chose.')).toBeVisible();
+  await expect(page.getByRole('combobox', { name: /Search address/ })).toHaveValue('Map area');
+});
+
 // Compare with clientWidth, not innerWidth: on phones innerWidth grows to fit overflowing content, so an
 // innerWidth check can never fail.
 const horizontalOverflow = (page: Page) =>

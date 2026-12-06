@@ -208,6 +208,11 @@ export function MapView({
     if (!map || !destination || !active) return;
     const key = `${destination.lat},${destination.lng}`;
     if (fittedFor.current === key) return;
+    // The user framed this area themselves (including the first search from the map): leave it as it is.
+    if (coverage && 'area' in coverage) {
+      fittedFor.current = key;
+      return;
+    }
     if (rows.length === 0) {
       map.setView([destination.lat, destination.lng], 16);
       return;
@@ -218,7 +223,7 @@ export function MapView({
       ...rows.slice(0, 5).map((r): L.LatLngTuple => [r.lat, r.lng]),
     ];
     map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 17 });
-  }, [destination, rows, active]);
+  }, [destination, rows, active, coverage]);
 
   // Bring the selected carpark into view.
   useEffect(() => {
@@ -228,7 +233,8 @@ export function MapView({
     if (!map.getBounds().pad(-0.1).contains([row.lat, row.lng])) map.panTo([row.lat, row.lng]);
   }, [selectedId, rows, active]);
 
-  const showAreaButton = active && view !== null && coverage !== null && !coversView(coverage, view);
+  // With no results yet (first launch), nothing is covered, so any view can be searched.
+  const showAreaButton = active && view !== null && (coverage === null || !coversView(coverage, view));
   const areaSearchable = view !== null && canSearchArea(view);
 
   return (
