@@ -20,9 +20,6 @@ contrast in both themes.
   shows that carpark's card floating over the lower half of the map, with Directions and Details;
   × or a tap on the map closes it. "Show on map" in a list card's Details does the reverse.
   "Use my location" centres the map on you at street level and shows every carpark in view.
-- **Map pins:** status colour, a small icon for how the carpark is built (floors for multi-storey, bays
-  for surface, an arrow below ground for basement, "P" when unknown, as for malls and URA), then the
-  lots free. The pin's title names the type too.
 - **Wider screens:** 420px results column beside the map; the List/Map bar is hidden.
 - Filters open in a bottom sheet (`<dialog>`), so they never squeeze the results area.
 - Safe areas (`env(safe-area-inset-*)`) are respected for notches and home indicators.

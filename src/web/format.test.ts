@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { carparkName, formatAddress, formatAgo, formatDistance, formatPrice, formatRadius } from './format';
+import {
+  carparkName,
+  formatAddress,
+  isMultiStorey,
+  formatAgo,
+  formatDistance,
+  formatPrice,
+  formatRadius,
+} from './format';
 
 describe('format', () => {
   it('title-cases HDB addresses but keeps acronyms', () => {
@@ -51,5 +59,13 @@ describe('carparkName', () => {
     );
     expect(carparkName({ source: 'lta', name: 'ANGULLIA PARK OFF ST' })).toBe('Angullia Park Off St');
     expect(carparkName({ source: 'lta', name: 'Suntec City' })).toBe('Suntec City');
+  });
+
+  it('marks HDB multi-storey carparks only', () => {
+    expect(isMultiStorey({ source: 'hdb', type: 'MULTI-STOREY CAR PARK' })).toBe(true);
+    expect(isMultiStorey({ source: 'hdb', type: 'SURFACE/MULTI-STOREY CAR PARK' })).toBe(true);
+    expect(isMultiStorey({ source: 'hdb', type: 'SURFACE CAR PARK' })).toBe(false);
+    expect(isMultiStorey({ source: 'hdb', type: 'BASEMENT CAR PARK' })).toBe(false);
+    expect(isMultiStorey({ source: 'lta' })).toBe(false);
   });
 });

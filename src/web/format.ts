@@ -26,6 +26,11 @@ export function carparkName(
   return raw === raw.toUpperCase() ? formatAddress(raw) : raw;
 }
 
+/** True for HDB multi-storey carparks, including mixed "SURFACE/MULTI-STOREY" ones. */
+export function isMultiStorey(carpark: { source: 'hdb'; type: string } | { source: 'lta' }): boolean {
+  return carpark.source === 'hdb' && carpark.type.toUpperCase().includes('MULTI-STOREY');
+}
+
 /** 240 → "S$2.40"; 0 → "Free" (never "S$0.00"). */
 export function formatPrice(cents: number): string {
   return cents === 0 ? 'Free' : `S$${(cents / 100).toFixed(2)}`;
