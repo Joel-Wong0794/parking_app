@@ -21,6 +21,7 @@ Each fact has one home. Link to it instead of copying it.
 | API contract                                      | `src/shared/api-schemas.ts`                  |
 | Code conventions, branching, commits              | `CONTRIBUTING.md`                            |
 | Architecture decisions                            | `docs/decisions/`                            |
+| Architecture and logic diagram                    | `docs/architecture.excalidraw`               |
 | Setup, deploy, environment variables, limitations | `README.md`                                  |
 
 ## How to work here
@@ -37,6 +38,10 @@ Each fact has one home. Link to it instead of copying it.
 - **Repeat work becomes a skill.** When a task has been done the same way more than once, offer to save it
   in `.claude/skills/<name>/SKILL.md`, with what it does and when to use it, the steps (including the one
   that's easy to forget), and what done looks like. When a skill gets something wrong, fix the skill file.
+- **Keep the architecture diagram current.** A change that adds or alters a route, external service,
+  Redis key, schedule, data file or the search or trend flow updates `docs/architecture.excalidraw` in
+  the same PR, following `.claude/skills/update-architecture/SKILL.md`. `npm run check` fails when a
+  route or Redis key is missing from the diagram.
 - **Keep this file lean.** Under 200 lines, a map rather than a manual. New detail goes into the file listed
   above that owns it, with a pointer here only if it's needed in every session.
 
