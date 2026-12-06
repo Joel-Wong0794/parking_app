@@ -7,7 +7,6 @@ import { freeShare } from '../../shared/domain/status';
 import { describeBand } from '../../shared/domain/ura-rates';
 import {
   carparkName,
-  isMultiStorey,
   directionsUrl,
   formatAddress,
   formatAgo,
@@ -79,7 +78,6 @@ export function ResultCard({
   const articleRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const detailsId = `details-${row.id}`;
-  const name = carparkName(row);
   const delta = useLotsChange(row.available);
   const updated = row.lots ? parseSgTimestamp(row.lots.updatedAt) : null;
   const now = new Date();
@@ -144,13 +142,7 @@ export function ResultCard({
       <header className={styles.cardHeader}>
         <h3 id={`title-${row.id}`} className={styles.cardTitle}>
           {rank !== null && <span className={styles.rank}>#{rank}</span>}
-          {name}
-          {isMultiStorey(row) && !name.includes('MSCP') && (
-            <>
-              {' '}
-              (<abbr title="Multi-storey car park">MSCP</abbr>)
-            </>
-          )}
+          {carparkName(row)}
         </h3>
         <StatusBadge status={row.status} />
         {onClose && (

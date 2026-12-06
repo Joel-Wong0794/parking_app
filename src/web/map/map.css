@@ -42,6 +42,30 @@
   outline-offset: 2px;
 }
 
+/* Malls: a hexagon with pointed ends. A clipped shape can't show a border or outline, so the outer
+   layer is the edge (accent when selected) and the pin sits inside it. */
+.pw-mall {
+  --hex: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 1px;
+  background: rgb(0 0 0 / 0.35);
+  clip-path: var(--hex);
+}
+
+.pw-mall[data-selected] {
+  padding: 3px;
+  background: var(--accent);
+}
+
+.pw-mall .pw-pin {
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  clip-path: var(--hex);
+}
+
 .pw-cluster {
   display: flex;
   align-items: center;

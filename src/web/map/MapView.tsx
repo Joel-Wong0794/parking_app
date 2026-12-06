@@ -61,13 +61,17 @@ const tileUrl = (dark: boolean) =>
   `https://www.onemap.gov.sg/maps/tiles/${dark ? 'Night' : 'Default'}/{z}/{x}/{y}.png`;
 
 // Pin HTML only ever contains numbers and fixed status keys, never user or provider text.
-const pinIcon = (row: ResultRow, highlighted: boolean) =>
-  L.divIcon({
+const pinIcon = (row: ResultRow, highlighted: boolean) => {
+  const pin = `<span class="pw-pin" data-status="${row.status}"${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`;
+  // Malls and developments get a pointed hexagon, so they stand apart from HDB and URA carparks.
+  const mall = row.source === 'lta' && row.agency === 'LTA';
+  return L.divIcon({
     className: 'pw-pin-anchor',
-    html: `<span class="pw-pin" data-status="${row.status}"${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`,
-    iconSize: [44, 26],
-    iconAnchor: [22, 13],
+    html: mall ? `<span class="pw-mall"${highlighted ? ' data-selected' : ''}>${pin}</span>` : pin,
+    iconSize: mall ? [54, 26] : [44, 26],
+    iconAnchor: mall ? [27, 13] : [22, 13],
   });
+};
 
 const clusterIcon = (count: number) =>
   L.divIcon({
