@@ -1,4 +1,5 @@
-import type { Lots } from '../shared/domain/carpark.js';
+import type { Lots, OtherCarpark } from '../shared/domain/carpark.js';
+import { TREND_SLOT_MS } from '../shared/domain/lot-trend.js';
 import type { Store } from './store.js';
 
 /** Lots free per HDB carpark at one past moment. */
@@ -35,4 +36,27 @@ export async function getPastCounts(
       }
     }),
   );
+}
+
+/**
+ * LTA DataMall (malls, developments, URA carparks) keeps no history, so the server records its own:
+ * the first count taken in each 10-minute slot, by carpark id. Refreshes record as they happen, and a
+ * QStash schedule calls /api/record so slots fill in while nobody has the app open.
+ */
+const recordedKey = (slot: number) => `others-at:${slot}`;
+const slotOf = (at: number) => Math.floor(at / TREND_SLOT_MS) * TREND_SLOT_MS;
+
+/** Saves these counts for the slot `at` falls in, unless that slot already has a recording. */
+export async function recordOtherCounts(store: Store, others: OtherCarpark[], at: number): Promise<void> {
+  const counts = Object.fromEntries(others.map((carpark) => [carpark.id, carpark.lots.available]));
+  await store.setIfAbsent(recordedKey(slotOf(at)), counts, SLOT_TTL_SECONDS);
+}
+
+export async function hasRecording(store: Store, at: number): Promise<boolean> {
+  return (await store.get(recordedKey(slotOf(at)))) !== null;
+}
+
+/** Recorded counts at each slot time, in order; null where nothing was recorded. */
+export function getRecordedCounts(store: Store, slots: number[]): Promise<(PastCounts | null)[]> {
+  return Promise.all(slots.map((slot) => store.get<PastCounts>(recordedKey(slot))));
 }
