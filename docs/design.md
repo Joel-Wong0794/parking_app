@@ -19,6 +19,7 @@ contrast in both themes.
   list, switched by a List/Map bar at the bottom (thumb reach). Phones open on the map. Tapping a pin
   shows that carpark's card floating over the lower half of the map, with Directions and Details;
   × or a tap on the map closes it. "Show on map" in a list card's Details does the reverse.
+  "Use my location" centres the map on you at street level and shows every carpark in view.
 - **Wider screens:** 420px results column beside the map; the List/Map bar is hidden.
 - Filters open in a bottom sheet (`<dialog>`), so they never squeeze the results area.
 - Safe areas (`env(safe-area-inset-*)`) are respected for notches and home indicators.

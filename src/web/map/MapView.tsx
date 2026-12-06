@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { LatLng } from '../../shared/domain/geo';
 import { STATUS_LABEL } from '../../shared/domain/status';
 import { carparkName } from '../format';
@@ -10,6 +10,12 @@ import { canSearchArea, coversView, type Coverage, type MapArea } from './area';
 import { gridCluster } from './cluster';
 import './map.css';
 import styles from './MapView.module.css';
+
+/** What the app can ask of the map directly. */
+export type MapApi = {
+  /** Centres on a point at street level and returns the visible area, small enough to search. */
+  centreOn: (point: LatLng) => MapArea;
+};
 
 type Props = {
   destination: LatLng | null;
@@ -29,6 +35,7 @@ type Props = {
   overlay?: ReactNode;
   /** A tap on the map itself, not on a pin or button. */
   onMapClick?: () => void;
+  apiRef?: RefObject<MapApi | null>;
 };
 
 const toArea = (bounds: L.LatLngBounds): MapArea => ({
@@ -45,6 +52,8 @@ const ATTRIBUTION =
 const CLUSTER_WHEN_MORE_THAN = 40;
 const CLUSTER_CELL_PX = 60;
 const NO_CLUSTER_FROM_ZOOM = 17;
+/** Street level: on a phone about 900 m across. */
+const LOCATE_ZOOM = 16;
 const ACCURACY_CAP_M = 500;
 const ORIGIN_BLUE = '#0b5fff';
 
@@ -88,6 +97,7 @@ export function MapView({
   onLocate,
   overlay,
   onMapClick,
+  apiRef,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -129,12 +139,24 @@ export function MapView({
     // The first view is set before these listeners exist; phones now open on the map, so read it here.
     setView(toArea(map.getBounds()));
     mapRef.current = map;
+    if (apiRef)
+      apiRef.current = {
+        centreOn: (point) => {
+          map.setView([point.lat, point.lng], LOCATE_ZOOM, { animate: false });
+          // A very large screen can show more than one search covers: zoom in until it fits.
+          while (!canSearchArea(toArea(map.getBounds())) && map.getZoom() < map.getMaxZoom()) {
+            map.setZoom(map.getZoom() + 1, { animate: false });
+          }
+          return toArea(map.getBounds());
+        },
+      };
     return () => {
+      if (apiRef) apiRef.current = null;
       darkScheme.removeEventListener('change', onSchemeChange);
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [apiRef]);
 
   // Carpark pins, clustered when crowded.
   useEffect(() => {
