@@ -61,13 +61,17 @@ const tileUrl = (dark: boolean) =>
   `https://www.onemap.gov.sg/maps/tiles/${dark ? 'Night' : 'Default'}/{z}/{x}/{y}.png`;
 
 // Pin HTML only ever contains numbers and fixed status keys, never user or provider text.
-const pinIcon = (row: ResultRow, highlighted: boolean) =>
-  L.divIcon({
+const pinIcon = (row: ResultRow, highlighted: boolean) => {
+  // Malls and developments get a shopping-bag handle on top, so they stand apart from HDB and URA.
+  const mall = row.source === 'lta' && row.agency === 'LTA';
+  return L.divIcon({
     className: 'pw-pin-anchor',
-    html: `<span class="pw-pin" data-status="${row.status}"${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`,
-    iconSize: [44, 26],
-    iconAnchor: [22, 13],
+    html: `<span class="pw-pin" data-status="${row.status}"${mall ? ' data-mall' : ''}${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`,
+    // The handle adds 7px above the pin; the anchor stays at the pin's centre.
+    iconSize: mall ? [44, 33] : [44, 26],
+    iconAnchor: mall ? [22, 20] : [22, 13],
   });
+};
 
 const clusterIcon = (count: number) =>
   L.divIcon({
