@@ -101,6 +101,10 @@ Code: `src/shared/domain/mall-rates.ts`, data in `data/mall-rates.json` · Test:
 Code: `src/shared/domain/ranking.ts` · Test: `ranking.test.ts`
 
 - Unavailable group: Unknown, not allowed, or Full while "Hide full" is on. Sorted by distance.
+- Searched place's own carpark (`src/shared/domain/destination-carpark.ts`): the nearest carpark whose
+  name matches the place ("IMM Building", "Blk 285E Toh Guan Road"), else the nearest within 100 m. It
+  leads the list, labelled "At your destination" and selected, whatever its status and the filters; the
+  rest keep the chosen sort and ranks start after it. Not for "Current location" or a map area.
 - "Not listed" prices sort after every priced carpark in Best value and Cheapest. "Free parking only"
   and "Night parking" remove them, since neither can be confirmed.
 - Best value: cost, then distance, then most lots free.

@@ -20,6 +20,8 @@ import type { ResultRow } from './useCarparkResults';
 type Props = {
   row: ResultRow;
   rank: number | null;
+  /** The searched place's own carpark, shown first. */
+  atDestination: boolean;
   /** False when the list states one shared price in its count line instead. */
   showPrice: boolean;
   hours: number;
@@ -51,7 +53,17 @@ function describeCost(row: ResultRow, hours: number): { price: string; note: str
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHover, onShowOnMap }: Props) {
+export function ResultCard({
+  row,
+  rank,
+  atDestination,
+  showPrice,
+  hours,
+  origin,
+  selected,
+  onHover,
+  onShowOnMap,
+}: Props) {
   const [open, setOpen] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -109,6 +121,7 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
         </h3>
         <StatusBadge status={row.status} />
       </header>
+      {atDestination && <p className={styles.destinationTag}>At your destination</p>}
 
       <div className={styles.metrics} data-columns={showPrice ? 3 : 2}>
         {showPrice && (

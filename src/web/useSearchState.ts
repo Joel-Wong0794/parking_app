@@ -3,6 +3,9 @@ import { DEFAULT_RADIUS, RADIUS_OPTIONS } from '../shared/search-options';
 import { isInSingapore, roundCoord } from '../shared/domain/geo';
 import { SORT_KEYS, type SortKey } from '../shared/domain/ranking';
 
+/** The label of a destination set by searching a map area, rather than a searched place. */
+export const MAP_AREA_LABEL = 'Map area';
+
 export type Destination = {
   lat: number;
   lng: number;

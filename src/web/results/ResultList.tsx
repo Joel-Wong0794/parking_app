@@ -21,6 +21,8 @@ type Props = {
   sort: SortKey;
   origin: LatLng | null;
   selectedId: string | null;
+  /** The searched place's own carpark, first in `main`. */
+  pinnedId: string | null;
   dimmed: boolean;
   onWiden: () => void;
   onHover: (id: string | null) => void;
@@ -46,11 +48,18 @@ export function ResultList(props: Props) {
   );
 
   // Unavailable cards always keep their price: it often explains why ("Not allowed").
+  // The pinned carpark is labelled instead of ranked, so ranks count only the alternatives after it.
+  const offset = props.pinnedId !== null ? 1 : 0;
   const card = (row: ResultRow, index: number | null) => (
     <li key={row.id}>
       <ResultCard
         row={row}
-        rank={sort === 'best-value' && index !== null && index < 3 ? index + 1 : null}
+        atDestination={row.id === props.pinnedId}
+        rank={
+          sort === 'best-value' && index !== null && index >= offset && index - offset < 3
+            ? index - offset + 1
+            : null
+        }
         showPrice={index === null || shared === null}
         hours={hours}
         origin={origin}

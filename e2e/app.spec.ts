@@ -112,6 +112,22 @@ test('the map uses OneMap tiles only and a pin opens its card', async ({ page })
   expect([...tileHosts].filter((host) => host !== 'www.onemap.gov.sg')).toEqual([]);
 });
 
+test('searching a place puts its own carpark first and selected, then the rest by best value', async ({
+  page,
+}) => {
+  await page.goto('/?start=2030-03-05T14:00');
+  await page.getByRole('combobox').fill('toa payoh');
+  await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
+
+  const cards = page.getByRole('article');
+  // Blk 190 Toa Payoh Central MSCP is about 70 m from the hub.
+  await expect(cards.first()).toContainText('At your destination');
+  await expect(cards.first()).toContainText('190 Toa Payoh Central');
+  await expect(cards.first()).toHaveAttribute('data-selected', 'true');
+  await expect(cards.first()).not.toContainText('#1');
+  await expect(cards.nth(1)).toContainText('#1');
+});
+
 test('before any search, zooming the map in offers to show carparks in that area', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Map', exact: true }).click();

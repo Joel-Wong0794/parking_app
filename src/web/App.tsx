@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Place } from '../shared/api-schemas';
 import { roundCoord } from '../shared/domain/geo';
 import { formatSgWhen } from '../shared/domain/sg-time';
@@ -18,12 +18,10 @@ import { QUICK_PICKS } from './search/quick-picks';
 import { SearchBar } from './search/SearchBar';
 import { useGeolocation, type GeoFix } from './search/useGeolocation';
 import { useMediaQuery } from './useMediaQuery';
-import { useSearchState, type Destination } from './useSearchState';
+import { MAP_AREA_LABEL, useSearchState, type Destination } from './useSearchState';
 
 type View = 'list' | 'map';
 type AreaChoice = { area: MapArea; destination: Destination | null; radius: number };
-
-const MAP_AREA_LABEL = 'Map area';
 
 /** Destinations are re-read from the URL, so compare what they are, not which object they are. */
 const sameDestination = (a: Destination | null, b: Destination | null) =>
@@ -107,6 +105,18 @@ export function App() {
     setSelectedId(id);
     setView('map');
   }, []);
+
+  // Select the searched place's own carpark once, when its results first arrive. Later refreshes and the
+  // user's own choices are left alone.
+  const pinnedId = results.ranked?.pinnedId ?? null;
+  const autoSelectedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!destination || !pinnedId) return;
+    const key = `${destination.lat},${destination.lng},${destination.label}`;
+    if (autoSelectedFor.current === key) return;
+    autoSelectedFor.current = key;
+    setSelectedId(pinnedId);
+  }, [destination, pinnedId]);
 
   const mapRows = useMemo(
     () => (results.ranked ? [...results.ranked.main, ...results.ranked.unavailable] : []),
@@ -227,6 +237,7 @@ export function App() {
                   sort={state.sort}
                   origin={origin}
                   selectedId={selectedId}
+                  pinnedId={results.ranked.pinnedId}
                   dimmed={results.isRefreshing}
                   onWiden={() => update({ radius: 2000 })}
                   onHover={setHoveredId}
