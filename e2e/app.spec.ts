@@ -28,7 +28,9 @@ test('first visit shows the intro without asking for location', async ({ page })
 });
 
 test('a quick pick shows ranked carparks with price, lots, status and walk', async ({ page }) => {
-  await page.goto('/');
+  // A weekday afternoon: on Sundays and public holidays HDB free-parking rules make prices differ, so the
+  // shared-price line below would not appear.
+  await page.goto('/?start=2030-03-05T14:00');
   await page.getByRole('button', { name: 'Ang Mo Kio Hub' }).click();
 
   await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();

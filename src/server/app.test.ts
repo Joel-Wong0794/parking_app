@@ -81,6 +81,34 @@ describe('GET /api/carparks with LTA DataMall carparks', () => {
     expect(distances).toEqual([...distances].sort((a, b) => a - b));
   });
 
+  it('attaches URA rates to URA carparks by code, and null to malls and unlisted codes', async () => {
+    const band = {
+      start: 420,
+      end: 1020,
+      weekday: { cents: 60, perMinutes: 30 },
+      saturday: null,
+      sunday: null,
+    };
+    const ura = { ...ltaCarpark(10), id: 'URA-A0004', agency: 'URA' as const };
+    const unlisted = { ...ltaCarpark(10), id: 'URA-Z9999', agency: 'URA' as const };
+    const app = createApp({
+      store: createMemoryStore(),
+      carparks,
+      uraRates: { A0004: [band] },
+      providers: {
+        ...createFixtureProviders(),
+        fetchOtherCarparks: async () => [ltaCarpark(40), ura, unlisted],
+      },
+    });
+    const body = carparksResponseSchema.parse(
+      await (await app.request(`/api/carparks?${AMK_HUB}&radius=1000`)).json(),
+    );
+    const byId = (id: string) => body.carparks.find((c) => c.id === id);
+    expect(byId('URA-A0004')).toMatchObject({ uraRates: [band] });
+    expect(byId('URA-Z9999')).toMatchObject({ uraRates: null });
+    expect(byId('LTA-99')).toMatchObject({ uraRates: null });
+  });
+
   it('leaves out LTA carparks outside the radius', async () => {
     const far = { ...ltaCarpark(40), lat: 1.29, lng: 103.85 };
     const app = appWith({ fetchOtherCarparks: async () => [far] });

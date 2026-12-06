@@ -6,6 +6,8 @@ import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/p
 import { rankCarparks, type Rankable } from '../../shared/domain/ranking';
 import { fromSgLocalInput } from '../../shared/domain/sg-time';
 import { getStatus } from '../../shared/domain/status';
+import { TARIFFS } from '../../shared/domain/tariffs';
+import { estimateUraCost } from '../../shared/domain/ura-rates';
 import { fetchCarparks } from '../api';
 import { areaCenter, areaRadius, isInArea, type MapArea } from '../map/area';
 import type { SearchState } from '../useSearchState';
@@ -67,8 +69,9 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       ...carpark,
       status: getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
-      // LTA DataMall publishes no rates or night schemes, so those carparks never match "Night parking".
-      cost: carpark.source === 'hdb' ? estimateCost(carpark, startAt, hours) : UNLISTED,
+      cost:
+        carpark.source === 'hdb' ? estimateCost(carpark, startAt, hours) : otherCost(carpark, startAt, hours),
+      // Malls and URA carparks have no HDB night scheme, so they never match "Night parking".
       nightParking: carpark.source === 'hdb' && carpark.nightParking,
     }));
     return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly });
@@ -85,4 +88,14 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
     dataUpdatedAt: query.dataUpdatedAt,
     refetch: query.refetch,
   };
+}
+
+/** URA carparks are priced from URA's rates; malls have no published rate. */
+function otherCost(
+  carpark: Extract<CarparkResult, { source: 'lta' }>,
+  start: Date,
+  hours: number,
+): CostEstimate {
+  const cents = carpark.uraRates && estimateUraCost(carpark.uraRates, start, hours, TARIFFS.publicHolidays);
+  return typeof cents === 'number' ? { kind: 'priced', cents, basis: 'ura', caveats: [] } : UNLISTED;
 }

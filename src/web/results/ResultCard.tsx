@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/geo';
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
-import { formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
+import { formatMinuteOfDay, formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
 import { freeShare } from '../../shared/domain/status';
+import { describeBand } from '../../shared/domain/ura-rates';
 import {
   carparkName,
   directionsUrl,
@@ -33,6 +34,7 @@ const BASIS_NOTE = {
   standard: 'Standard HDB rate.',
   central: 'Central-area rate applies for part of this visit.',
   night: 'Night parking cap applies.',
+  ura: 'Estimated from the rates URA publishes for this carpark.',
 } as const;
 
 const AGENCY_LABEL = { LTA: 'Mall or development', URA: 'URA public carpark' } as const;
@@ -201,6 +203,13 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
             <>
               <Row term="Kind" value={AGENCY_LABEL[row.agency]} />
               {row.area && <Row term="Area" value={row.area} />}
+              {row.uraRates?.map((band) => (
+                <Row
+                  key={`${band.start}-${band.end}-${describeBand(band)}`}
+                  term={`${formatMinuteOfDay(band.start)}–${formatMinuteOfDay(band.end)}`}
+                  value={describeBand(band)}
+                />
+              ))}
             </>
           )}
           <Row term="Lots updated" value={updated ? formatSgWhen(updated, now) : 'Not available'} />
@@ -209,7 +218,9 @@ export function ResultCard({ row, rank, showPrice, hours, origin, selected, onHo
           <p>
             {row.source === 'hdb'
               ? 'Price is an estimate based on standard HDB rates.'
-              : 'Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.'}
+              : row.uraRates
+                ? 'Live lots from LTA DataMall. Rates from the URA Data Service.'
+                : 'Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.'}
           </p>
           {row.cost.kind === 'priced' && <p>{BASIS_NOTE[row.cost.basis]}</p>}
           {caveats.map((caveat) => (

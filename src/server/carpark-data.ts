@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { carparkInfoSchema } from '../shared/api-schemas.js';
+import { carparkInfoSchema, uraRateBandSchema } from '../shared/api-schemas.js';
 import type { CarparkInfo } from '../shared/domain/carpark.js';
+import type { UraRateBand } from '../shared/domain/ura-rates.js';
 
 const fileSchema = z.object({ carparks: z.array(carparkInfoSchema).min(1) });
 
@@ -12,4 +13,13 @@ const fileSchema = z.object({ carparks: z.array(carparkInfoSchema).min(1) });
  */
 export function loadCarparks(path = join(process.cwd(), 'data', 'carparks.json')): CarparkInfo[] {
   return fileSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).carparks;
+}
+
+const uraFileSchema = z.object({ carparks: z.record(z.string(), z.array(uraRateBandSchema)) });
+
+/** Loads URA car rates by carpark code, recorded by scripts/build-ura-rates.ts (bundled like carparks.json). */
+export function loadUraRates(
+  path = join(process.cwd(), 'data', 'ura-rates.json'),
+): Record<string, UraRateBand[]> {
+  return uraFileSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).carparks;
 }
