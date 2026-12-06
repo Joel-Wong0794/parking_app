@@ -58,9 +58,27 @@ Code: `src/shared/domain/pricing.ts`, rates in `tariffs.ts` · Test: `pricing.te
   night parking. Without a night scheme there is no cap and a caveat is shown.
 - Free parking ("SUN & PH FR 7AM-10.30PM" and similar) makes blocks free on Sundays and public holidays
   inside the window. Unrecognised text is never treated as free; it adds a caveat.
-- LTA DataMall carparks have no published rate: their cost is "Not listed" (`UNLISTED`).
+- URA carparks are priced from URA's own rates (see below). Malls and developments have no licensed
+  rate source: their cost is "Not listed" (`UNLISTED`).
 - Season-only carparks and visits outside short-term hours are "not allowed" and go to the Unavailable group.
 - All times are Singapore time (UTC+8, no daylight saving), whatever the device timezone.
+
+## URA carpark rates
+
+Code: `src/shared/domain/ura-rates.ts`, data in `data/ura-rates.json` · Test: `ura-rates.test.ts`
+
+- Rates come from the URA Data Service ("Car Park List and Rates"), recorded with
+  `npm run data:ura-rates`. They join to DataMall URA carparks by code: URA's `ppCode` is DataMall's
+  `CarParkID` (all 90 URA carparks in the feed matched on 6 Dec 2026).
+- URA lists car rates as time bands, each with a weekday, Saturday and Sunday/public-holiday price per
+  N minutes. "$0.00 per 0 mins" is free.
+- The visit is split into 30-minute blocks (the last partial block is charged in full). Each block is
+  priced by the band and day type it starts in.
+- A charge covering 2 hours or more at once is a cap, such as "$5.00 per 510 mins" overnight. It limits the
+  total of the blocks inside one occurrence of its window; blocks after midnight belong to the window
+  that began the evening before.
+- If any block has no listed rate, there is no estimate and the carpark shows "Not listed".
+- Details list every band, and the map credits "Rates: URA".
 
 ## Ranking
 
