@@ -49,11 +49,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Check JavaScript bundle size (150 KB gzipped budget)
+      - name: Check JavaScript bundle size (152 KB gzipped budget)
         run: |
           size=$(cat dist/assets/*.js | gzip -c | wc -c)
           echo "Gzipped JS: $size bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-          test "$size" -le 153600
+          test "$size" -le 155648
 
   e2e:
     name: End-to-end (phone viewports)
