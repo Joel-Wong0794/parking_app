@@ -6,3 +6,4 @@ test-results
 package-lock.json
 data
 docs
+src/web/lib/cn-tables.ts
