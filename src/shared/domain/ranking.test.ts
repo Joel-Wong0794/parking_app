@@ -97,4 +97,18 @@ describe('rankCarparks', () => {
     const items = [item('b', { distanceM: 800 }), item('a', { distanceM: 200 })];
     expect(ids(rankCarparks(items, 'closest', defaults).main)).toEqual(['a', 'b']);
   });
+
+  it("puts the searched place's own carpark first, whatever its status and filters, then sorts the rest", () => {
+    const items = [
+      item('cheap', { cost: priced(60) }),
+      item('mall', { cost: priced(400), status: 'full', distanceM: 20 }),
+      item('mid', { cost: priced(120) }),
+    ];
+    const ranked = rankCarparks(items, 'best-value', { ...defaults, freeOnly: true }, 'mall');
+    expect(ids(ranked.main)).toEqual(['mall']);
+    expect(ranked.filteredOut).toBe(2);
+    expect(ranked.pinnedId).toBe('mall');
+    expect(ids(rankCarparks(items, 'best-value', defaults, 'mall').main)).toEqual(['mall', 'cheap', 'mid']);
+    expect(rankCarparks(items, 'best-value', defaults, 'gone').pinnedId).toBeNull();
+  });
 });

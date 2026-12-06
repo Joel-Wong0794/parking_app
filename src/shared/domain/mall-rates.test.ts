@@ -27,6 +27,21 @@ describe('priceRule', () => {
     ['$2.75 for 1st 2 hrs; $0.45 for sub. 15 min', 150, 365],
     ['$3.90 for 1st hr; $1.95 per sub.½ hr', 90, 585],
     ['$2.80 per 1st hr; $1.40 for sub. 30min', 60, 280],
+    // Spellings OneMotoring uses for the same forms.
+    ['$0.02 per min', 120, 240],
+    ['S$2.00 per hr', 120, 400],
+    ['$$2.40 per 30min', 60, 480],
+    ['60¢ per 30min', 60, 120],
+    ['$1.20 per 10 min block or part thereof', 30, 360],
+    ['$3.03 half hourly', 60, 606],
+    ['$1.10 per every 30min', 60, 220],
+    ['$1.96 for every 30min or part thereof', 60, 392],
+    ['$1.63 1st hr; $0.82 sub. 30min', 120, 327],
+    ['$4.28 per hr; $2.14 per sub. 30min', 120, 856],
+    ['$3.50 for 1st hr; $1.75 for next sub.sequent 30min', 120, 700],
+    ['$1.50 for 1st hr; $0.80 for sub 30min period', 120, 310],
+    ['$3.00 for 1st hr; $0.05 per min', 120, 600],
+    ['Free', 240, 0],
   ])('prices "%s" over %i minutes as %i cents', (rule, minutes, cents) => {
     expect(priceRule(rule, minutes)).toBe(cents);
   });
@@ -60,6 +75,49 @@ describe('estimateMallCost', () => {
   it('handles bands that run past midnight', () => {
     const overnight = rates({ weekdayEvening: '6.00pm-7.59am next day: $3.25 per entry' });
     expect(estimateMallCost(overnight, at('2026-12-08T23:00'), 3, [])).toBe(325);
+  });
+
+  it('prices IMM-style first-entry rates as the first entry of the day', () => {
+    const imm = rates({
+      weekday:
+        'First hour - Free (first entry only, excluding public holidays) Second hour of first entry or first hour of subsequent same-day entry - $1.20 sub. 15min - $0.40',
+      weekdayEvening: '-',
+      saturday: 'First 1 hour - $1.20 (first entry only) sub. 15min - $0.40',
+    });
+    expect(estimateMallCost(imm, at('2026-12-08T14:00'), 1, [])).toBe(0);
+    expect(estimateMallCost(imm, at('2026-12-08T14:00'), 2, [])).toBe(120);
+    expect(estimateMallCost(imm, at('2026-12-08T14:00'), 3, [])).toBe(120 + 4 * 40);
+    expect(estimateMallCost(imm, at('2026-12-12T14:00'), 2, [])).toBe(120 + 4 * 40);
+  });
+
+  it('reads "Daily:", "6.00am to 5.59pm" and a time range without a colon', () => {
+    expect(estimateMallCost(rates({ weekday: 'Daily: $1.60 per hr' }), at('2026-12-08T14:00'), 2, [])).toBe(
+      320,
+    );
+    const bracketed = rates({ weekday: 'Daily (6.00am-5.59pm): $1.20 per hr (or part thereof)' });
+    expect(estimateMallCost(bracketed, at('2026-12-08T14:00'), 2, [])).toBe(240);
+    expect(estimateMallCost(bracketed, at('2026-12-08T19:00'), 2, [])).toBe(265);
+    const to = rates({ weekday: '6.00am to 5.59pm: $1.90 for 1st hr, $1.00 for sub ½ hr or part thereof' });
+    expect(estimateMallCost(to, at('2026-12-08T14:00'), 2, [])).toBe(390);
+    const noColon = rates({ weekday: '7.00am-5.00pm $1.20 per 30min (Per min Charging)' });
+    expect(estimateMallCost(noColon, at('2026-12-08T14:00'), 2, [])).toBe(480);
+  });
+
+  it('gives no figure when two listed bands cover the visit and disagree', () => {
+    const capped = rates({
+      weekday: '7.00am-10.30pm: $0.02 per min',
+      weekdayEvening: '7.00pm-10.30pm: $2 maximum; No overnight parking is allowed',
+    });
+    expect(estimateMallCost(capped, at('2026-12-08T19:00'), 3, [])).toBeNull();
+    expect(estimateMallCost(capped, at('2026-12-08T14:00'), 2, [])).toBe(240);
+  });
+
+  it('lets an evening price with no hours fill in only where the weekday column has none', () => {
+    const evening = rates({
+      weekday: '6.00am-6.00pm: $3.80 for 1st hr; $2.50 for sub. 30min',
+      weekdayEvening: '$7.00/entry',
+    });
+    expect(estimateMallCost(evening, at('2026-12-08T14:00'), 2, [])).toBe(880);
   });
 
   it('gives no figure when a day has conditions it cannot read', () => {

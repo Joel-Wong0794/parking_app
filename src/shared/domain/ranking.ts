@@ -51,16 +51,25 @@ const COMPARATORS: Record<SortKey, Compare> = {
  * Splits carparks into the main list and a collapsed "Unavailable" group, then sorts the main list.
  * Unavailable = no current lot count, not allowed for this visit, or full while "Hide full" is on.
  * `filteredOut` counts carparks the free-only and night-parking filters removed.
+ *
+ * `pinnedId` is the searched place's own carpark: it always leads the main list, whatever its status
+ * and the filters, so the user sees it before the alternatives. The rest keep the chosen sort.
  */
-export function rankCarparks<T extends Rankable>(
+export function rankCarparks<T extends Rankable & { id: string }>(
   items: T[],
   sort: SortKey,
   filters: Filters,
-): { main: T[]; unavailable: T[]; filteredOut: number } {
+  pinnedId: string | null = null,
+): { main: T[]; unavailable: T[]; filteredOut: number; pinnedId: string | null } {
   const main: T[] = [];
   const unavailable: T[] = [];
+  let pinned: T | null = null;
   let filteredOut = 0;
   for (const item of items) {
+    if (item.id === pinnedId) {
+      pinned = item;
+      continue;
+    }
     if ((filters.nightOnly && !item.nightParking) || (filters.freeOnly && costOf(item) !== 0)) {
       filteredOut += 1;
       continue;
@@ -71,5 +80,7 @@ export function rankCarparks<T extends Rankable>(
       (filters.hideFull && item.status === 'full');
     (isUnavailable ? unavailable : main).push(item);
   }
-  return { main: main.sort(COMPARATORS[sort]), unavailable: unavailable.sort(byDistance), filteredOut };
+  main.sort(COMPARATORS[sort]);
+  if (pinned) main.unshift(pinned);
+  return { main, unavailable: unavailable.sort(byDistance), filteredOut, pinnedId: pinned?.id ?? null };
 }

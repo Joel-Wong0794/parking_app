@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import type { CarparkResult, CarparksResponse } from '../../shared/api-schemas';
+import { findDestinationCarpark } from '../../shared/domain/destination-carpark';
 import { distanceMeters, roundCoord } from '../../shared/domain/geo';
 import { estimateMallCost } from '../../shared/domain/mall-rates';
 import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/pricing';
@@ -11,7 +12,7 @@ import { TARIFFS } from '../../shared/domain/tariffs';
 import { estimateUraCost } from '../../shared/domain/ura-rates';
 import { fetchCarparks } from '../api';
 import { areaCenter, areaRadius, isInArea, type MapArea } from '../map/area';
-import type { SearchState } from '../useSearchState';
+import { MAP_AREA_LABEL, type SearchState } from '../useSearchState';
 
 export type ResultRow = CarparkResult & Rankable & { cost: CostEstimate };
 
@@ -75,7 +76,15 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       // Malls and URA carparks have no HDB night scheme, so they never match "Night parking".
       nightParking: carpark.source === 'hdb' && carpark.nightParking,
     }));
-    return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly });
+    // A searched place's own carpark leads the list. Not for "Current location" or a map area, which are
+    // not places with a carpark of their own.
+    const isPlace = destination.source === 'search' && destination.label !== MAP_AREA_LABEL;
+    const pinned = isPlace
+      ? findDestinationCarpark(rows, destination.label, (row) =>
+          row.source === 'hdb' ? row.address : row.name,
+        )
+      : null;
+    return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly }, pinned?.id ?? null);
   }, [shown, destination, area, hours, start, sort, hideFull, freeOnly, nightOnly]);
 
   return {
@@ -100,7 +109,13 @@ function otherCost(
   const cents = carpark.uraRates && estimateUraCost(carpark.uraRates, start, hours, TARIFFS.publicHolidays);
   if (typeof cents === 'number') return { kind: 'priced', cents, basis: 'ura', caveats: [] };
   const listed = carpark.rates && estimateMallCost(carpark.rates, start, hours, TARIFFS.publicHolidays);
-  return typeof listed === 'number'
-    ? { kind: 'priced', cents: listed, basis: 'listed', caveats: [] }
-    : UNLISTED;
+  if (typeof listed !== 'number') return UNLISTED;
+  // Rates such as IMM's ("first hour free, first entry only") are priced as the day's first entry.
+  const firstEntry = Object.values(carpark.rates!).some((text) => /\b(?:1st|first) entry\b/i.test(text));
+  return {
+    kind: 'priced',
+    cents: listed,
+    basis: 'listed',
+    caveats: firstEntry ? ['Assumes this is your first entry today.'] : [],
+  };
 }
