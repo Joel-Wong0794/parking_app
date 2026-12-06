@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { carparkInfoSchema, uraRateBandSchema } from '../shared/api-schemas.js';
+import { carparkInfoSchema, mallRatesSchema, uraRateBandSchema } from '../shared/api-schemas.js';
 import type { CarparkInfo } from '../shared/domain/carpark.js';
+import type { MallRates } from '../shared/domain/mall-rates.js';
 import type { UraRateBand } from '../shared/domain/ura-rates.js';
 
 const fileSchema = z.object({ carparks: z.array(carparkInfoSchema).min(1) });
@@ -22,4 +23,11 @@ export function loadUraRates(
   path = join(process.cwd(), 'data', 'ura-rates.json'),
 ): Record<string, UraRateBand[]> {
   return uraFileSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).carparks;
+}
+
+const ratesFileSchema = z.object({ carparks: z.array(mallRatesSchema) });
+
+/** Loads the LTA OneMotoring rates recorded by scripts/build-mall-rates.ts (bundled like carparks.json). */
+export function loadMallRates(path = join(process.cwd(), 'data', 'mall-rates.json')): MallRates[] {
+  return ratesFileSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).carparks;
 }

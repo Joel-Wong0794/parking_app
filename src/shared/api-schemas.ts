@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { CarparkInfo, Lots, OtherCarpark } from './domain/carpark.js';
 import { SINGAPORE_BOUNDS } from './domain/geo.js';
+import type { MallRates } from './domain/mall-rates.js';
 import type { UraRateBand } from './domain/ura-rates.js';
 import { DEFAULT_RADIUS, MAX_RADIUS } from './search-options.js';
 
@@ -77,14 +78,25 @@ export const uraRateBandSchema = z.object({
   sunday: uraChargeSchema.nullable(),
 });
 
+export const mallRatesSchema = z.object({
+  name: z.string(),
+  pageUrl: z.string(),
+  weekday: z.string(),
+  weekdayEvening: z.string(),
+  saturday: z.string(),
+  sunday: z.string(),
+});
+
 /**
  * A mall, development or URA carpark from LTA DataMall: a live count without a total. `uraRates` holds a
- * URA carpark's car rates from the URA Data Service; null for malls and for URA carparks URA lists none for.
+ * URA carpark's car rates from the URA Data Service; null for malls and for URA carparks URA lists none
+ * for. `rates` is its LTA OneMotoring listing, or null when OneMotoring has none matching its name.
  */
 export const otherCarparkResultSchema = otherCarparkSchema.extend({
   source: z.literal('lta'),
   distanceM,
   uraRates: z.array(uraRateBandSchema).nullable(),
+  rates: mallRatesSchema.nullable(),
 });
 
 export const carparkResultSchema = z.discriminatedUnion('source', [
@@ -126,3 +138,4 @@ export const carparkInfoFits: z.ZodType<CarparkInfo> = carparkInfoSchema;
 export const lotsFits: z.ZodType<Lots> = lotsSchema;
 export const otherCarparkFits: z.ZodType<OtherCarpark> = otherCarparkSchema;
 export const uraRateBandFits: z.ZodType<UraRateBand> = uraRateBandSchema;
+export const mallRatesFits: z.ZodType<MallRates> = mallRatesSchema;

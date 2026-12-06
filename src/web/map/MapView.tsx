@@ -37,7 +37,7 @@ const toArea = (bounds: L.LatLngBounds): MapArea => ({
 const SINGAPORE_CENTER: L.LatLngTuple = [1.3521, 103.8198];
 const MAX_BOUNDS = L.latLngBounds([1.13, 103.55], [1.5, 104.15]);
 const ATTRIBUTION =
-  '<img src="https://www.onemap.gov.sg/web-assets/images/logo/om_logo.png" style="height:20px;width:20px;" alt=""/>&nbsp;<a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a>&nbsp;&copy;&nbsp;contributors&nbsp;&#124;&nbsp;<a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">Singapore Land Authority</a>&nbsp;&#124;&nbsp;Rates:&nbsp;<a href="https://www.ura.gov.sg/maps/api/" target="_blank" rel="noopener noreferrer">URA</a>';
+  '<img src="https://www.onemap.gov.sg/web-assets/images/logo/om_logo.png" style="height:20px;width:20px;" alt=""/>&nbsp;<a href="https://www.onemap.gov.sg/" target="_blank" rel="noopener noreferrer">OneMap</a>&nbsp;&copy;&nbsp;contributors&nbsp;&#124;&nbsp;<a href="https://www.sla.gov.sg/" target="_blank" rel="noopener noreferrer">Singapore Land Authority</a>&nbsp;&#124;&nbsp;Rates:&nbsp;<a href="https://www.ura.gov.sg/maps/api/" target="_blank" rel="noopener noreferrer">URA</a>&nbsp;&#124;&nbsp;<a href="https://onemotoring.lta.gov.sg/content/onemotoring/home/owning/ongoing-car-costs/parking/parking_rates.1.html" target="_blank" rel="noopener noreferrer">LTA OneMotoring</a>';
 const CLUSTER_WHEN_MORE_THAN = 40;
 const CLUSTER_CELL_PX = 60;
 const NO_CLUSTER_FROM_ZOOM = 17;

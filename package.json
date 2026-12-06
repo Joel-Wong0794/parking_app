@@ -24,6 +24,7 @@
     "data:carparks": "tsx scripts/build-carparks.ts",
     "data:fixtures": "tsx scripts/record-fixtures.ts",
     "data:ura-rates": "tsx scripts/build-ura-rates.ts",
+    "data:mall-rates": "tsx scripts/build-mall-rates.ts",
     "icons": "tsx scripts/build-icons.ts"
   },
   "dependencies": {

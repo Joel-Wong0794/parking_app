@@ -1,6 +1,6 @@
 # 003: Drop the OneMotoring rates directory
 
-Date: 2026-12-01 · Status: accepted
+Date: 2026-12-01 · Status: superseded for mall rates by 008
 
 **Context.** v1 scraped LTA OneMotoring parking-rate pages with a Python script. The v1 spec itself
 records that LTA's terms require prior written permission for republication and that none was obtained.

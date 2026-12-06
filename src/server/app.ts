@@ -10,6 +10,7 @@ import {
 } from '../shared/api-schemas.js';
 import type { CarparkInfo, Lots, OtherCarpark } from '../shared/domain/carpark.js';
 import { distanceMeters, isWithinBox, type LatLng } from '../shared/domain/geo.js';
+import { createRatesLookup, type MallRates } from '../shared/domain/mall-rates.js';
 import type { UraRateBand } from '../shared/domain/ura-rates.js';
 import { getAvailability, type AvailabilitySnapshot } from './availability.js';
 import { NotConfiguredError, ProviderError } from './providers/errors.js';
@@ -28,6 +29,8 @@ type Deps = {
   carparks: CarparkInfo[];
   /** URA car rates by carpark code (URA's ppCode, which is DataMall's CarParkID for URA carparks). */
   uraRates?: Record<string, UraRateBand[]>;
+  /** LTA OneMotoring rates, matched to DataMall carparks by name. */
+  mallRates?: MallRates[];
   providers: Providers;
   now?: () => number;
 };
@@ -37,8 +40,9 @@ const rejectInvalid = (result: { success: boolean }, c: Context) => {
 };
 
 /** All API routes. Positions are never logged. */
-export function createApp({ store, carparks, uraRates = {}, providers, now }: Deps) {
+export function createApp({ store, carparks, uraRates = {}, mallRates = [], providers, now }: Deps) {
   const knownIds = new Set(carparks.map((carpark) => carpark.id));
+  const ratesFor = createRatesLookup(mallRates);
 
   const fetchLots = async () => {
     const lots = await providers.fetchLots();
@@ -95,6 +99,7 @@ export function createApp({ store, carparks, uraRates = {}, providers, now }: De
         ...carpark,
         source: 'lta' as const,
         uraRates: carpark.agency === 'URA' ? (uraRates[carpark.id.slice('URA-'.length)] ?? null) : null,
+        rates: ratesFor(carpark.name),
       })),
     ].sort((a, b) => a.distanceM - b.distanceM);
 

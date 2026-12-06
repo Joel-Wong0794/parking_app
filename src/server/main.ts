@@ -1,5 +1,5 @@
 import { createApp, type Providers } from './app.js';
-import { loadCarparks, loadUraRates } from './carpark-data.js';
+import { loadCarparks, loadMallRates, loadUraRates } from './carpark-data.js';
 import { loadEnv } from './env.js';
 import { fetchDataGovAvailability } from './providers/datagov.js';
 import { createFixtureProviders } from './providers/fixtures.js';
@@ -12,6 +12,7 @@ export function createProductionApp() {
   const env = loadEnv();
   const carparks = loadCarparks();
   const uraRates = loadUraRates();
+  const mallRates = loadMallRates();
 
   if (env.PROVIDER_MODE === 'fixture') {
     // Fixture mode never touches a real Redis, even if credentials are present.
@@ -19,6 +20,7 @@ export function createProductionApp() {
       store: createMemoryStore(),
       carparks,
       uraRates,
+      mallRates,
       providers: createFixtureProviders(),
     });
   }
@@ -33,5 +35,5 @@ export function createProductionApp() {
     search: oneMap.search,
     reverse: oneMap.reverse,
   };
-  return createApp({ store, carparks, uraRates, providers });
+  return createApp({ store, carparks, uraRates, mallRates, providers });
 }
