@@ -18,7 +18,7 @@ import type { UraRateBand } from '../shared/domain/ura-rates.js';
 import { getAvailability, type AvailabilitySnapshot } from './availability.js';
 import { NotConfiguredError, ProviderError } from './providers/errors.js';
 import type { Store } from './store.js';
-import { getPastCounts } from './trends.js';
+import { getPastCounts, getRecordedCounts, hasRecording, recordOtherCounts } from './trends.js';
 
 export type Providers = {
   fetchLots(): Promise<Record<string, Lots>>;
@@ -41,6 +41,9 @@ type Deps = {
   now?: () => number;
 };
 
+/** DataMall carpark ids: "LTA-12", "URA-A0004". */
+const OTHER_ID = /^(?:LTA|URA)-/;
+
 const rejectInvalid = (result: { success: boolean }, c: Context) => {
   if (!result.success) return c.json({ error: 'Invalid request' }, 400);
 };
@@ -60,10 +63,20 @@ export function createApp({ store, carparks, uraRates = {}, mallRates = [], prov
 
   // HDB is the core of the app: if data.gov.sg fails, the whole refresh fails and the last snapshot is
   // shown as delayed. LTA failing alone keeps its last counts, which turn "Unknown" after 60 minutes.
+  const clock = now ?? Date.now;
+  // Every fresh DataMall count also goes into its 10-minute slot, for mall and URA trends. A failed
+  // recording never fails the refresh.
+  const fetchAndRecordOthers = async () => {
+    const others = await providers.fetchOtherCarparks!();
+    await recordOtherCounts(store, others, clock()).catch((error: unknown) =>
+      console.error('Recording DataMall counts failed:', error),
+    );
+    return others;
+  };
   const fetchOthers = async (previous: AvailabilitySnapshot | null): Promise<OtherCarpark[]> => {
     if (!providers.fetchOtherCarparks) return [];
     try {
-      return await providers.fetchOtherCarparks();
+      return await fetchAndRecordOthers();
     } catch (error) {
       console.error('LTA DataMall refresh failed, keeping its last counts:', error);
       return previous?.others ?? [];
@@ -117,18 +130,48 @@ export function createApp({ store, carparks, uraRates = {}, mallRates = [], prov
     return c.json(body);
   });
 
-  // Lots free over the past 30 minutes, for the trend arrow and chart. HDB carparks only.
-  app.get('/trends', zValidator('query', trendsQuerySchema, rejectInvalid), async (c) => {
-    if (!providers.fetchLotsAt) return c.json({ error: 'Recent counts are not available.' }, 503);
-    const slots = trendSlots((now ?? Date.now)());
-    const past = await getPastCounts(store, providers.fetchLotsAt, slots);
-    if (past.every((counts) => counts === null)) {
-      return c.json({ error: "Can't load recent counts. Try again." }, 502);
+  // Called every 10 minutes by a QStash schedule (7 am to midnight) so mall and URA slots fill in
+  // while nobody has the app open. Fetches DataMall only, and nothing if this slot is already recorded.
+  // It needs no secret: it does no more than a /carparks request can already trigger.
+  app.on(['GET', 'POST'], '/record', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    if (!providers.fetchOtherCarparks) return c.json({ error: 'LTA DataMall is not set up.' }, 503);
+    if (await hasRecording(store, clock())) return c.json({ recorded: false });
+    try {
+      await fetchAndRecordOthers();
+    } catch (error) {
+      console.error('Scheduled DataMall recording failed:', error);
+      return c.json({ error: "Can't reach LTA DataMall." }, 502);
     }
-    const ids = c.req.valid('query').ids.filter((id) => knownIds.has(id));
+    return c.json({ recorded: true });
+  });
+
+  // Lots free over the past 30 minutes, for the trend arrow and chart. HDB counts come from
+  // data.gov.sg's own history; mall and URA counts from the server's recordings.
+  app.get('/trends', zValidator('query', trendsQuerySchema, rejectInvalid), async (c) => {
+    const slots = trendSlots(clock());
+    const requested = c.req.valid('query').ids;
+    const hdbIds = requested.filter((id) => knownIds.has(id));
+    const otherIds = requested.filter((id) => OTHER_ID.test(id));
+    let hdbPast: (Record<string, number> | null)[] = [];
+    if (hdbIds.length > 0) {
+      if (!providers.fetchLotsAt) return c.json({ error: 'Recent counts are not available.' }, 503);
+      hdbPast = await getPastCounts(store, providers.fetchLotsAt, slots);
+      if (hdbPast.every((counts) => counts === null)) {
+        return c.json({ error: "Can't load recent counts. Try again." }, 502);
+      }
+    }
+    const otherPast = otherIds.length > 0 ? await getRecordedCounts(store, slots) : [];
+    const series = (past: (Record<string, number> | null)[], id: string) => [
+      id,
+      past.map((counts) => counts?.[id] ?? null),
+    ];
     const body: TrendsResponse = {
       slots: slots.map((slot) => new Date(slot).toISOString()),
-      lots: Object.fromEntries(ids.map((id) => [id, past.map((counts) => counts?.[id] ?? null)])),
+      lots: Object.fromEntries([
+        ...hdbIds.map((id) => series(hdbPast, id)),
+        ...otherIds.map((id) => series(otherPast, id)),
+      ]),
     };
     // Slots move every 10 minutes; a short CDN cache lets nearby users share a response.
     c.header('Cache-Control', 'public, s-maxage=60');

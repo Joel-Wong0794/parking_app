@@ -77,6 +77,10 @@ the original prototype spec is [docs/v1-build-instructions.md](docs/v1-build-ins
    `ONEMAP_EMAIL` and `ONEMAP_PASSWORD` instead. Never put real values in `.env.example` or any
    committed file.
 4. Deploy. `vercel.json` pins functions to Singapore (`sin1`) and bundles `data/carparks.json`.
+5. For mall and URA trends, add a schedule in Upstash Console → QStash → Schedules: destination
+   `https://<your-domain>/api/record`, method POST, cron `CRON_TZ=Asia/Singapore */10 7-23 * * *`
+   (every 10 minutes, 7:00 am to 11:50 pm). It needs no secret. Without it, mall and URA trends
+   appear only after the app has been open for about 30 minutes. HDB trends need nothing extra.
 
 Vercel's free Hobby plan is for non-commercial use only.
 
@@ -126,6 +130,8 @@ before any public or commercial launch.
 
 - LTA DataMall carparks (malls, developments, URA) have live free lots but no total or opening hours.
   LTA gives no time per count, so "Updated" is when the server fetched it.
+- DataMall keeps no history, so mall and URA trends come from the server's own recordings. The QStash
+  schedule skips midnight to 7 am, so there are no mall and URA trends before about 7:30 am.
 - URA carparks are priced from URA's rates as recorded in `data/ura-rates.json`; re-run
   `npm run data:ura-rates` when URA revises them.
 - Mall prices come from OneMotoring rates recorded on the date in `data/mall-rates.json`; they go stale

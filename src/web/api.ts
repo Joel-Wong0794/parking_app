@@ -44,7 +44,7 @@ export function fetchCarparks(point: LatLng, radius: number, signal?: AbortSigna
   return getJson<CarparksResponse>(`/api/carparks?${params}`, signal);
 }
 
-/** Lots free over the past hour for these HDB carparks. Carpark numbers only: no position is sent. */
+/** Lots free over the past 30 minutes for these carparks. Carpark ids only: no position is sent. */
 export function fetchTrends(ids: readonly string[], signal?: AbortSignal) {
   return getJson<TrendsResponse>(`/api/trends?${new URLSearchParams({ ids: ids.join(',') })}`, signal);
 }

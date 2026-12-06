@@ -2,11 +2,11 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { MAX_TREND_IDS, TREND_SLOT_MS } from '../../shared/domain/lot-trend';
 import { fetchTrends } from '../api';
 
-/** Lots free at each 10-minute slot of the past 30 minutes, oldest first, by HDB carpark number. */
+/** Lots free at each 10-minute slot of the past 30 minutes, oldest first, by carpark id. */
 export type LotHistory = Record<string, (number | null)[]>;
 
 /**
- * Loads the past 30 minutes of counts for the listed HDB carparks, once per 10-minute slot. Past counts
+ * Loads the past 30 minutes of counts for the listed carparks, once per 10-minute slot. Past counts
  * never change, so nothing refetches until the slot moves on (the results refresh every minute, which
  * re-renders this with the new slot). A failure only hides the trends; the list is unaffected.
  */
