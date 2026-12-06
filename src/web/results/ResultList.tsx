@@ -30,6 +30,7 @@ type Props = {
   onWiden: () => void;
   onHover: (id: string | null) => void;
   onShowOnMap: (id: string) => void;
+  onSelect: (id: string) => void;
 };
 
 const WIDEST = 2000;
@@ -70,6 +71,7 @@ export function ResultList(props: Props) {
         selected={row.id === selectedId}
         onHover={props.onHover}
         onShowOnMap={props.onShowOnMap}
+        onSelect={props.onSelect}
       />
     </li>
   );

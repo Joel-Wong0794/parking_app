@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/geo';
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
 import { describeTrend, type Trend } from '../../shared/domain/lot-trend';
@@ -37,6 +37,8 @@ type Props = {
   onShowOnMap?: (id: string) => void;
   /** Shows a close button in the header (the card floating over the map on phones). */
   onClose?: () => void;
+  /** A click on the card, outside its links and buttons, selects the carpark on the map. */
+  onSelect?: (id: string) => void;
 };
 
 const BASIS_NOTE = {
@@ -73,6 +75,7 @@ export function ResultCard({
   onHover,
   onShowOnMap,
   onClose,
+  onSelect,
 }: Props) {
   const [open, setOpen] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
@@ -130,14 +133,25 @@ export function ResultCard({
       });
   }, [selected]);
 
+  // Clicks on the card's own controls, and the end of a text selection, are not a choice of carpark.
+  const selectOnClick = (event: MouseEvent) => {
+    if (!onSelect || (event.target as Element).closest('a, button, summary, input, select, textarea')) return;
+    if (window.getSelection()?.toString()) return;
+    onSelect(row.id);
+  };
+
   return (
+    // Pointer shortcut only: keyboard and screen reader users select with "Show on map" in Details.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <article
       ref={articleRef}
       className={styles.card}
       data-selected={selected || undefined}
+      data-selectable={onSelect ? true : undefined}
       aria-labelledby={`title-${row.id}`}
       onMouseEnter={() => onHover(row.id)}
       onMouseLeave={() => onHover(null)}
+      onClick={selectOnClick}
     >
       <header className={styles.cardHeader}>
         <h3 id={`title-${row.id}`} className={styles.cardTitle}>

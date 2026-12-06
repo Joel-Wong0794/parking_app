@@ -160,6 +160,25 @@ test('the map uses OneMap tiles only, and a pin shows its card over the map', as
   expect([...tileHosts].filter((host) => host !== 'www.onemap.gov.sg')).toEqual([]);
 });
 
+test('clicking a list card selects its carpark on the map', async ({ page }) => {
+  await page.goto(AMK_HUB);
+  await openList(page);
+  // The second card: the first is the searched place's own carpark, already selected.
+  const card = page.getByRole('region', { name: 'Results' }).locator('article').nth(1);
+  const name = await card.locator('h3').evaluate((h) => h.lastChild!.textContent!);
+  await card.getByText('approx. walk').click();
+  await expect(card).toHaveAttribute('data-selected', 'true');
+  // A click on the card's own buttons does not select it.
+  const other = page.getByRole('region', { name: 'Results' }).locator('article').nth(2);
+  await other.getByRole('button', { name: 'Details' }).click();
+  await expect(other).not.toHaveAttribute('data-selected');
+
+  await page.getByRole('button', { name: 'Map', exact: true }).click();
+  const floating = page.getByRole('region', { name: 'Selected carpark' });
+  await expect(floating.getByRole('heading', { name })).toBeVisible();
+  await expect(page.locator(`.leaflet-marker-icon[title^="${name}:"] .pw-pin[data-selected]`)).toHaveCount(1);
+});
+
 test('searching a place puts its own carpark first and selected, then the rest by best value', async ({
   page,
 }) => {

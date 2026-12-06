@@ -111,8 +111,9 @@ export function App() {
     }
   }, [locate, update, mapVisible, state.radius]);
 
-  // On phones the selected carpark's card floats over the map, so a pin no longer switches to the list.
-  const selectFromMap = useCallback((id: string) => setSelectedId(id), []);
+  // Tapping a pin or clicking a list card selects the carpark in both. On phones neither switches the
+  // view: a pin's card floats over the map, and "Show on map" is the way from the list to the map.
+  const selectCarpark = useCallback((id: string) => setSelectedId(id), []);
   const clearSelection = useCallback(() => setSelectedId(null), []);
 
   const showOnMap = useCallback((id: string) => {
@@ -274,6 +275,7 @@ export function App() {
                   onWiden={() => update({ radius: 2000 })}
                   onHover={setHoveredId}
                   onShowOnMap={showOnMap}
+                  onSelect={selectCarpark}
                 />
               </>
             )}
@@ -290,7 +292,7 @@ export function App() {
             coverage={coverage}
             active={mapVisible}
             apiRef={mapApi}
-            onSelect={selectFromMap}
+            onSelect={selectCarpark}
             onSearchArea={searchArea}
             onLocate={canLocate ? locateMe : undefined}
             overlay={mapCard || undefined}
