@@ -167,7 +167,13 @@ test('searching a place puts its own carpark first and selected, then the rest b
   await page.getByRole('combobox').fill('toa payoh');
   await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
   // On the map, the destination's own carpark is selected, so its card floats over the map.
-  await expect(page.getByRole('region', { name: 'Selected carpark' })).toContainText('190 Toa Payoh Central');
+  const floating = page.getByRole('region', { name: 'Selected carpark' });
+  await expect(floating).toContainText('190 Toa Payoh Central');
+  // Closing the card and picking the same place again selects its carpark again.
+  await floating.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('combobox').fill('toa payoh');
+  await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
+  await expect(floating).toContainText('190 Toa Payoh Central');
 
   await openList(page);
   const cards = page.getByRole('article');
@@ -192,6 +198,22 @@ test('before any search, zooming the map in offers to show carparks in that area
   await openList(page);
   await expect(page.getByText('Showing every carpark in the map area you chose.')).toBeVisible();
   await expect(page.getByRole('combobox', { name: /Search address/ })).toHaveValue('Map area');
+});
+
+test('search suggestions sit above the map, including its zoom buttons', async ({ page }) => {
+  await page.goto('/');
+  // Three fixture places match, enough for the list to reach the zoom buttons.
+  await page.getByRole('combobox').fill('mrt station');
+  await expect(page.getByRole('option')).toHaveCount(3);
+  const list = await page.getByRole('listbox').boundingBox();
+  const zoomIn = await page.getByRole('button', { name: 'Zoom in', exact: true }).boundingBox();
+  const point = { x: zoomIn!.x + zoomIn!.width / 2, y: zoomIn!.y + zoomIn!.height / 2 };
+  expect(point.y).toBeLessThan(list!.y + list!.height);
+  const onTop = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="listbox"]') !== null,
+    point,
+  );
+  expect(onTop).toBe(true);
 });
 
 // Compare with clientWidth, not innerWidth: on phones innerWidth grows to fit overflowing content, so an
@@ -219,12 +241,17 @@ test.describe('use my location', () => {
   test.describe('when allowed', () => {
     test.use({ geolocation: { latitude: 1.3695, longitude: 103.8486 }, permissions: ['geolocation'] });
 
-    test('shows the address label and nearby carparks', async ({ page }) => {
+    test('centres the map on you and shows the carparks in view, with the address label', async ({
+      page,
+    }) => {
       await page.goto('/');
       await page.getByRole('button', { name: 'Use my location' }).click();
       await expect(page.getByRole('combobox')).toHaveValue('Ang Mo Kio Hub');
+      // The visible map is already searched, so the map offers no area search.
+      await expect(page.locator('.leaflet-marker-icon[title*="lots"]').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Show carparks in this area' })).toHaveCount(0);
       await openList(page);
-      await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
+      await expect(page.getByText(/\d+ carparks in this map area/)).toBeVisible();
       await expect(page.getByRole('article').first()).toContainText('from you');
       // The device position is never written to the URL.
       expect(page.url()).not.toContain('1.369');

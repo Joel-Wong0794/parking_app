@@ -10,7 +10,7 @@ import { APP_NAME } from './brand';
 import { DurationPicker } from './filters/DurationPicker';
 import { Filters } from './filters/Filters';
 import { ListIcon, MapIcon, RefreshIcon } from './icons';
-import { MapView } from './map/MapView';
+import { MapView, type MapApi } from './map/MapView';
 import { ResultCard } from './results/ResultCard';
 import { ResultList, ResultSkeletons } from './results/ResultList';
 import { useAnnouncement } from './results/useAnnouncement';
@@ -44,6 +44,10 @@ export function App() {
       ? areaChoice.area
       : null;
   const isPhone = useMediaQuery('(max-width: 767px)');
+  const mapVisible = !isPhone || view === 'map';
+  const mapApi = useRef<MapApi | null>(null);
+  // The place whose own carpark was last selected automatically (see the effect below).
+  const autoSelectedFor = useRef<string | null>(null);
   const { supported: canLocate, locating, error: locationError, locate, clearError } = useGeolocation();
   const results = useCarparkResults(state, area);
   const announcement = useAnnouncement(results.dataUpdatedAt);
@@ -75,6 +79,8 @@ export function App() {
     (place: Place) => {
       clearError();
       setSelectedId(null);
+      // Picking a place again selects its carpark again, even if the user closed its card.
+      autoSelectedFor.current = null;
       update({ destination: { lat: place.lat, lng: place.lng, label: place.label, source: 'search' } });
     },
     [clearError, update],
@@ -86,14 +92,24 @@ export function App() {
     setOrigin(fix);
     setSelectedId(null);
     const point = { lat: roundCoord(fix.lat), lng: roundCoord(fix.lng) };
-    update({ destination: { ...point, label: 'Current location', source: 'location' } });
+    const here: Destination = { ...point, label: 'Current location', source: 'location' };
+    update({ destination: here });
+    // With the map on screen, centre it on you and show every carpark in view (the list shows the radius).
+    const view = mapVisible ? mapApi.current?.centreOn(fix) : undefined;
+    setAreaChoice(view ? { area: view, destination: here, radius: state.radius } : null);
     try {
       const { label } = await fetchAddressLabel(point);
-      if (label) update({ destination: { ...point, label, source: 'location' } });
+      if (!label) return;
+      const named: Destination = { ...point, label, source: 'location' };
+      update({ destination: named });
+      // The area belongs to this place, so it follows the new label.
+      setAreaChoice((choice) =>
+        choice && sameDestination(choice.destination, here) ? { ...choice, destination: named } : choice,
+      );
     } catch {
       // Keep the "Current location" label.
     }
-  }, [locate, update]);
+  }, [locate, update, mapVisible, state.radius]);
 
   // On phones the selected carpark's card floats over the map, so a pin no longer switches to the list.
   const selectFromMap = useCallback((id: string) => setSelectedId(id), []);
@@ -107,7 +123,6 @@ export function App() {
   // Select the searched place's own carpark once, when its results first arrive. Later refreshes and the
   // user's own choices are left alone.
   const pinnedId = results.ranked?.pinnedId ?? null;
-  const autoSelectedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!destination || !pinnedId) return;
     const key = `${destination.lat},${destination.lng},${destination.label}`;
@@ -273,7 +288,8 @@ export function App() {
             selectedId={selectedId}
             hoveredId={hoveredId}
             coverage={coverage}
-            active={!isPhone || view === 'map'}
+            active={mapVisible}
+            apiRef={mapApi}
             onSelect={selectFromMap}
             onSearchArea={searchArea}
             onLocate={canLocate ? locateMe : undefined}

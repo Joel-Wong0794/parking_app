@@ -79,6 +79,8 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  /* Keeps Leaflet's controls (z-index 1000) inside the map, below the search suggestions. */
+  isolation: isolate;
 }
 
 /* The selected carpark's card over the lower part of the map on phones. Not draggable (see
