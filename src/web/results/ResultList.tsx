@@ -5,10 +5,13 @@ import { ResultCard } from './ResultCard';
 import styles from './Results.module.css';
 import { sharedCents } from './shared-cost';
 import type { ResultRow } from './useCarparkResults';
+import type { LotHistory } from './useCarparkTrends';
 
 type Props = {
   main: ResultRow[];
   unavailable: ResultRow[];
+  /** Lots free over the past 30 minutes by HDB carpark number; null until loaded or when unavailable. */
+  trends: LotHistory | null;
   /** Carparks hidden by "Free parking only" or "Night parking only". */
   filteredOut: number;
   freeOnly: boolean;
@@ -55,6 +58,7 @@ export function ResultList(props: Props) {
       <ResultCard
         row={row}
         atDestination={row.id === props.pinnedId}
+        history={row.source === 'hdb' ? (props.trends?.[row.id] ?? null) : null}
         rank={
           sort === 'best-value' && index !== null && index >= offset && index - offset < 3
             ? index - offset + 1

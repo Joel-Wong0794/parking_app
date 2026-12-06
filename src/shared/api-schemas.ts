@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { CarparkInfo, Lots, OtherCarpark } from './domain/carpark.js';
 import { SINGAPORE_BOUNDS } from './domain/geo.js';
+import { MAX_TREND_IDS } from './domain/lot-trend.js';
 import type { MallRates } from './domain/mall-rates.js';
 import type { UraRateBand } from './domain/ura-rates.js';
 import { DEFAULT_RADIUS, MAX_RADIUS } from './search-options.js';
@@ -23,6 +24,19 @@ export const carparksQuerySchema = z.object({
 export const geocodeQuerySchema = z.object({ q: z.string().trim().min(2).max(100) });
 
 export const reverseQuerySchema = z.object({ lat: latitude, lng: longitude });
+
+/** Comma-separated HDB carpark numbers, e.g. "ACB,J57L". */
+export const trendsQuerySchema = z.object({
+  ids: z
+    .string()
+    .transform((value) => value.split(','))
+    .pipe(
+      z
+        .array(z.string().regex(/^[A-Z0-9]{1,8}$/))
+        .min(1)
+        .max(MAX_TREND_IDS),
+    ),
+});
 
 // ── Responses ───────────────────────────────────────────────────────────────
 
@@ -122,6 +136,13 @@ export const placeSchema = z.object({
   lng: z.number(),
 });
 
+export const trendsResponseSchema = z.object({
+  /** Slot times (ISO 8601), oldest first, 10 minutes apart: the past 30 minutes. */
+  slots: z.array(z.string()),
+  /** Lots free at each slot per requested carpark; null where that snapshot has no count. */
+  lots: z.record(z.string(), z.array(z.number().int().nullable())),
+});
+
 export const geocodeResponseSchema = z.object({ results: z.array(placeSchema) });
 export const reverseResponseSchema = z.object({ label: z.string().nullable() });
 export const errorResponseSchema = z.object({ error: z.string() });
@@ -130,6 +151,7 @@ export type CarparkResult = z.infer<typeof carparkResultSchema>;
 export type HdbCarparkResult = z.infer<typeof hdbCarparkResultSchema>;
 export type CarparksResponse = z.infer<typeof carparksResponseSchema>;
 export type Place = z.infer<typeof placeSchema>;
+export type TrendsResponse = z.infer<typeof trendsResponseSchema>;
 export type GeocodeResponse = z.infer<typeof geocodeResponseSchema>;
 export type ReverseResponse = z.infer<typeof reverseResponseSchema>;
 

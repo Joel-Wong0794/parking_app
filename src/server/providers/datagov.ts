@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Lots } from '../../shared/domain/carpark.js';
+import { toSgTimestamp } from '../../shared/domain/sg-time.js';
 import { ProviderError } from './errors.js';
 
 const AVAILABILITY_URL = 'https://api.data.gov.sg/v1/transport/carpark-availability';
@@ -43,8 +44,15 @@ export function parseAvailability(data: z.infer<typeof availabilityResponseSchem
   return lots;
 }
 
-export async function fetchDataGovAvailability(apiKey?: string): Promise<Record<string, Lots>> {
-  const response = await fetch(AVAILABILITY_URL, {
+/**
+ * The latest snapshot, or with `at` the snapshot data.gov.sg held at that moment (its `date_time`
+ * parameter takes Singapore local time, e.g. "2026-12-06T14:20:00").
+ */
+export async function fetchDataGovAvailability(apiKey?: string, at?: Date): Promise<Record<string, Lots>> {
+  const url = at
+    ? `${AVAILABILITY_URL}?date_time=${encodeURIComponent(toSgTimestamp(at))}`
+    : AVAILABILITY_URL;
+  const response = await fetch(url, {
     headers: apiKey ? { 'x-api-key': apiKey } : {},
     signal: AbortSignal.timeout(8000),
   });

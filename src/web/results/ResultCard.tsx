@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/geo';
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
+import { describeTrend, type Trend } from '../../shared/domain/lot-trend';
 import { formatMinuteOfDay, formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
 import { freeShare } from '../../shared/domain/status';
 import { describeBand } from '../../shared/domain/ura-rates';
@@ -13,6 +14,7 @@ import {
   formatPrice,
   wazeUrl,
 } from '../format';
+import { LotsSparkline } from './LotsSparkline';
 import styles from './Results.module.css';
 import { StatusBadge } from './StatusBadge';
 import type { ResultRow } from './useCarparkResults';
@@ -22,6 +24,8 @@ type Props = {
   rank: number | null;
   /** The searched place's own carpark, shown first. */
   atDestination: boolean;
+  /** HDB lots free at each 10-minute slot of the past 30 minutes, oldest first; null when not loaded. */
+  history: (number | null)[] | null;
   /** False when the list states one shared price in its count line instead. */
   showPrice: boolean;
   hours: number;
@@ -57,6 +61,7 @@ export function ResultCard({
   row,
   rank,
   atDestination,
+  history,
   showPrice,
   hours,
   origin,
@@ -76,6 +81,10 @@ export function ResultCard({
   const caveats = row.cost.kind === 'priced' ? row.cost.caveats : [];
   const cost = describeCost(row, hours);
   const total = row.lots?.total ?? null;
+  // An old count says nothing about the last 30 minutes, so it gets no trend.
+  const current = staleCount ? null : row.available;
+  const trend = history ? describeTrend(history[0], current, total) : null;
+  const lastHour = history && current !== null ? [...history, current] : null;
 
   // Escape closes Details and returns focus to its toggle (listener only while open).
   useEffect(() => {
@@ -148,6 +157,7 @@ export function ResultCard({
           <p className={`${styles.sub} tabular`}>
             {!row.lots ? 'Lots unavailable' : total !== null ? `lots free / ${total}` : 'lots free'}
           </p>
+          {trend && <TrendLine trend={trend} />}
           {updated && (
             <p className={styles.sub}>
               {staleCount ? `Last counted ${formatSgWhen(updated, now)}` : formatAgo(updated, now)}
@@ -212,6 +222,17 @@ export function ResultCard({
                 value={row.gantryHeight !== null ? `${row.gantryHeight} m` : 'Not recorded'}
               />
               <Row term="Total car lots" value={total !== null ? String(total) : 'Not available'} />
+              {lastHour && lastHour[0] !== null && (
+                <div className={styles.row}>
+                  <dt>Last 30 min</dt>
+                  <dd className={styles.lastHour}>
+                    <LotsSparkline points={lastHour} total={total} />
+                    <span className="tabular">
+                      {lastHour[0]} → {current} lots free
+                    </span>
+                  </dd>
+                </div>
+              )}
               <Row term="Decks" value={row.decks > 0 ? String(row.decks) : 'Not recorded'} />
               <Row term="Basement" value={row.basement ? 'Yes' : 'No'} />
             </>
@@ -275,6 +296,30 @@ export function ResultCard({
         </div>
       </div>
     </article>
+  );
+}
+
+const TREND_ARROW = { up: '↑', down: '↓', steady: '→' } as const;
+
+/** "↓ 12 in 30 min" under the lots count; amber with words when filling fast, never colour alone. */
+function TrendLine({ trend }: { trend: Trend }) {
+  const size = Math.abs(trend.change);
+  const spoken =
+    trend.direction === 'steady'
+      ? 'Steady over the last 30 minutes'
+      : `${size} ${trend.direction === 'down' ? 'fewer' : 'more'} lots free than 30 minutes ago${trend.fillingFast ? ', filling fast' : ''}`;
+  return (
+    <p
+      className={`${styles.trend} tabular`}
+      data-direction={trend.direction}
+      data-fast={trend.fillingFast || undefined}
+    >
+      <span aria-hidden="true">
+        {TREND_ARROW[trend.direction]} {trend.direction === 'steady' ? 'Steady for' : `${size} in`} 30 min
+        {trend.fillingFast && ', filling fast'}
+      </span>
+      <span className="visually-hidden">{spoken}</span>
+    </p>
   );
 }
 

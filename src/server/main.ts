@@ -31,6 +31,7 @@ export function createProductionApp() {
   if (!ltaKey) console.warn('LTA_ACCOUNT_KEY not set: listing HDB carparks only.');
   const providers: Providers = {
     fetchLots: () => fetchDataGovAvailability(env.DATA_GOV_SG_API_KEY),
+    fetchLotsAt: (at) => fetchDataGovAvailability(env.DATA_GOV_SG_API_KEY, at),
     fetchOtherCarparks: ltaKey ? () => fetchLtaCarparks(ltaKey) : undefined,
     search: oneMap.search,
     reverse: oneMap.reverse,

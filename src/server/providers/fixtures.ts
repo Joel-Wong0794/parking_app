@@ -25,6 +25,9 @@ export function createFixtureProviders() {
     async fetchLots(): Promise<Record<string, Lots>> {
       return replayAsLive(lots, Date.now());
     },
+    async fetchLotsAt(at: Date): Promise<Record<string, Lots>> {
+      return pastFromRecording(lots, at.getTime(), Date.now());
+    },
     async fetchOtherCarparks() {
       return parseLtaCarparks(ltaRecords, toSgTimestamp(new Date()));
     },
@@ -39,6 +42,23 @@ export function createFixtureProviders() {
       return nearest && nearest.distance < 500 ? nearest.place.label : null;
     },
   };
+}
+
+/**
+ * Made-up past counts for offline use: there is no recorded history. Each carpark drifts by a fixed
+ * amount per 10 minutes (−4 to +4, from its carpark number), so some fill, some empty and some hold
+ * steady, and the same carpark always tells the same story.
+ */
+export function pastFromRecording(lots: Record<string, Lots>, at: number, now: number): Record<string, Lots> {
+  const tenMinutesBefore = Math.max(0, (now - at) / 600_000);
+  return Object.fromEntries(
+    Object.entries(lots).map(([id, entry]) => {
+      const drift = ([...id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 9) - 4;
+      const past = Math.round(entry.available - drift * tenMinutesBefore);
+      const available = Math.min(Math.max(past, 0), entry.total ?? past);
+      return [id, { ...entry, available }];
+    }),
+  );
 }
 
 /**

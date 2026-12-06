@@ -4,6 +4,7 @@ import {
   errorResponseSchema,
   geocodeResponseSchema,
   reverseResponseSchema,
+  trendsResponseSchema,
 } from '../shared/api-schemas.js';
 import { createApp, type Providers } from './app.js';
 import { loadCarparks } from './carpark-data.js';
@@ -24,6 +25,59 @@ function appWith(providers: Partial<Providers> = {}) {
     providers: { ...createFixtureProviders(), ...providers },
   });
 }
+
+describe('GET /api/trends', () => {
+  const NOW = Date.parse('2026-12-06T06:47:00Z');
+  const trendsApp = (fetchLotsAt: Providers['fetchLotsAt'], store = createMemoryStore()) =>
+    createApp({ store, carparks, providers: { ...createFixtureProviders(), fetchLotsAt }, now: () => NOW });
+  const counts = (available: number) => ({
+    ACB: { available, total: 100, updatedAt: '2026-12-06T14:00:00' },
+  });
+
+  it('returns lots free at each 10-minute slot of the past 30 minutes, oldest first', async () => {
+    const fetchLotsAt = vi.fn(async (at: Date) => counts((at.getTime() - NOW) / 60_000 + 100));
+    const response = await trendsApp(fetchLotsAt).request('/api/trends?ids=ACB,NOPE');
+    expect(response.status).toBe(200);
+    const body = trendsResponseSchema.parse(await response.json());
+    expect(body.slots[0]).toBe('2026-12-06T06:10:00.000Z');
+    expect(body.slots.at(-1)).toBe('2026-12-06T06:40:00.000Z');
+    expect(body.lots).toEqual({ ACB: [63, 73, 83, 93] });
+  });
+
+  it('fetches each slot once and shares it through the store', async () => {
+    const store = createMemoryStore();
+    const fetchLotsAt = vi.fn(async () => counts(10));
+    await trendsApp(fetchLotsAt, store).request('/api/trends?ids=ACB');
+    await trendsApp(fetchLotsAt, store).request('/api/trends?ids=ACB');
+    expect(fetchLotsAt).toHaveBeenCalledTimes(4);
+  });
+
+  it('leaves a slot that failed empty, and fails only when every slot did', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const oneDown = vi.fn(async (at: Date) => {
+      if (at.getTime() === Date.parse('2026-12-06T06:10:00Z')) throw new Error('down');
+      return counts(10);
+    });
+    const body = trendsResponseSchema.parse(
+      await (await trendsApp(oneDown).request('/api/trends?ids=ACB')).json(),
+    );
+    expect(body.lots.ACB).toEqual([null, 10, 10, 10]);
+
+    const allDown = await trendsApp(async () => Promise.reject(new Error('down'))).request(
+      '/api/trends?ids=ACB',
+    );
+    expect(allDown.status).toBe(502);
+  });
+
+  it.each([
+    ['no ids', ''],
+    ['a malformed id', 'ids=acb'],
+    ['an empty id', 'ids=ACB,'],
+  ])('rejects %s with 400', async (_case, query) => {
+    const response = await appWith().request(`/api/trends?${query}`);
+    expect(response.status).toBe(400);
+  });
+});
 
 describe('GET /api/carparks', () => {
   it('returns carparks within the radius, nearest first, matching the API contract', async () => {
