@@ -30,6 +30,10 @@
   border-radius: var(--radius-card);
 }
 
+.card[data-selectable] {
+  cursor: pointer;
+}
+
 .card[data-selected] {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
