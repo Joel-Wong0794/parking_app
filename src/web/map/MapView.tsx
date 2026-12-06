@@ -7,6 +7,7 @@ import { CrosshairIcon } from '../icons';
 import type { ResultRow } from '../results/useCarparkResults';
 import type { GeoFix } from '../search/useGeolocation';
 import { canSearchArea, coversView, type Coverage, type MapArea } from './area';
+import { carparkLevel, LEVEL_GLYPH, LEVEL_LABEL } from './carpark-level';
 import { gridCluster } from './cluster';
 import './map.css';
 import styles from './MapView.module.css';
@@ -60,13 +61,13 @@ const ORIGIN_BLUE = '#0b5fff';
 const tileUrl = (dark: boolean) =>
   `https://www.onemap.gov.sg/maps/tiles/${dark ? 'Night' : 'Default'}/{z}/{x}/{y}.png`;
 
-// Pin HTML only ever contains numbers and fixed status keys, never user or provider text.
+// Pin HTML only ever contains numbers, fixed status keys and fixed glyphs, never user or provider text.
 const pinIcon = (row: ResultRow, highlighted: boolean) =>
   L.divIcon({
     className: 'pw-pin-anchor',
-    html: `<span class="pw-pin" data-status="${row.status}"${highlighted ? ' data-selected' : ''}>${row.lots ? row.lots.available : '–'}</span>`,
-    iconSize: [44, 26],
-    iconAnchor: [22, 13],
+    html: `<span class="pw-pin" data-status="${row.status}"${highlighted ? ' data-selected' : ''}>${LEVEL_GLYPH[carparkLevel(row)]}${row.lots ? row.lots.available : '–'}</span>`,
+    iconSize: [56, 26],
+    iconAnchor: [28, 13],
   });
 
 const clusterIcon = (count: number) =>
@@ -168,9 +169,10 @@ export function MapView({
     const addPin = (row: ResultRow) => {
       const highlighted = row.id === selectedId || row.id === hoveredId;
       const lots = row.lots ? `${row.lots.available} lots free` : 'lots unavailable';
+      const level = LEVEL_LABEL[carparkLevel(row)];
       L.marker([row.lat, row.lng], {
         icon: pinIcon(row, highlighted),
-        title: `${carparkName(row)}: ${STATUS_LABEL[row.status]}, ${lots}`,
+        title: `${carparkName(row)}: ${level ? `${level}, ` : ''}${STATUS_LABEL[row.status]}, ${lots}`,
         zIndexOffset: highlighted ? 1000 : 0,
         riseOnHover: true,
       })
