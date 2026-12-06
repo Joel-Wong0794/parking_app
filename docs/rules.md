@@ -91,9 +91,16 @@ Code: `src/shared/domain/mall-rates.ts`, data in `data/mall-rates.json` · Test:
 - The day type is taken at the start of the visit: Sunday or public holiday, Saturday, or weekday.
   "Same as weekdays" and "Same as Saturday" are followed. Weekday rates combine both weekday columns.
 - An estimate is given only when the whole visit falls inside one listed time band and that band's rule
-  is one of: per entry, per hour, per N minutes, per minute, or a first-hour(s) price plus a price per
-  later block. Anything else (day-of-week splits, caps, surcharges, a visit crossing bands) shows
-  "See rates" and the listed text in Details instead of a guess.
+  is one of: free, per entry, per hour, per N minutes, per minute, a first-hour(s) price plus a price per
+  later block or per minute, or a "first hour … sub. N min" rule. Common spellings are read too ("Daily:",
+  "6.00am to 5.59pm", "S$", "60¢", "half hourly", "per 10 min block"). Anything else (day-of-week
+  splits, caps, surcharges, a visit crossing bands) shows "See rates" and the listed text in Details
+  instead of a guess.
+- When bands in the weekday and evening columns both cover the visit, they must give the same price, or
+  there is no estimate: the second often adds a cap ("7.00pm-10.30pm: $2 maximum"). An evening price
+  with no hours ("$7.00/entry") only fills in where the weekday column has none.
+- First-entry rates (IMM: "First hour - Free (first entry only)") are priced as the day's first entry,
+  and the card says "Assumes this is your first entry today."
 - Every mall card links to its OneMotoring page, and the map credits "Rates: LTA OneMotoring".
 
 ## Ranking

@@ -109,7 +109,13 @@ function otherCost(
   const cents = carpark.uraRates && estimateUraCost(carpark.uraRates, start, hours, TARIFFS.publicHolidays);
   if (typeof cents === 'number') return { kind: 'priced', cents, basis: 'ura', caveats: [] };
   const listed = carpark.rates && estimateMallCost(carpark.rates, start, hours, TARIFFS.publicHolidays);
-  return typeof listed === 'number'
-    ? { kind: 'priced', cents: listed, basis: 'listed', caveats: [] }
-    : UNLISTED;
+  if (typeof listed !== 'number') return UNLISTED;
+  // Rates such as IMM's ("first hour free, first entry only") are priced as the day's first entry.
+  const firstEntry = Object.values(carpark.rates!).some((text) => /\b(?:1st|first) entry\b/i.test(text));
+  return {
+    kind: 'priced',
+    cents: listed,
+    basis: 'listed',
+    caveats: firstEntry ? ['Assumes this is your first entry today.'] : [],
+  };
 }
