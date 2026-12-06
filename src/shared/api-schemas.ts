@@ -137,7 +137,7 @@ export const placeSchema = z.object({
 });
 
 export const trendsResponseSchema = z.object({
-  /** Slot times (ISO 8601), oldest first, 10 minutes apart: the past hour. */
+  /** Slot times (ISO 8601), oldest first, 10 minutes apart: the past 30 minutes. */
   slots: z.array(z.string()),
   /** Lots free at each slot per requested carpark; null where that snapshot has no count. */
   lots: z.record(z.string(), z.array(z.number().int().nullable())),

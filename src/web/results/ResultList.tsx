@@ -10,7 +10,7 @@ import type { LotHistory } from './useCarparkTrends';
 type Props = {
   main: ResultRow[];
   unavailable: ResultRow[];
-  /** Lots free over the past hour by HDB carpark number; null until loaded or when unavailable. */
+  /** Lots free over the past 30 minutes by HDB carpark number; null until loaded or when unavailable. */
   trends: LotHistory | null;
   /** Carparks hidden by "Free parking only" or "Night parking only". */
   filteredOut: number;

@@ -5,7 +5,7 @@ const HEIGHT = 36;
 const PAD = 3;
 
 /**
- * A small line of lots free over the past hour, oldest on the left, now on the right (dotted end).
+ * A small line of lots free over the past 30 minutes, oldest on the left, now on the right (dotted end).
  * The vertical range is the counts' own spread, but never less than a tenth of the carpark (or 10
  * lots), so a change of two lots in a big carpark does not look like a cliff. Decorative: the caller
  * states the numbers in text.

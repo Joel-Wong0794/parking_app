@@ -34,14 +34,14 @@ describe('GET /api/trends', () => {
     ACB: { available, total: 100, updatedAt: '2026-12-06T14:00:00' },
   });
 
-  it('returns lots free at each 10-minute slot of the past hour, oldest first', async () => {
+  it('returns lots free at each 10-minute slot of the past 30 minutes, oldest first', async () => {
     const fetchLotsAt = vi.fn(async (at: Date) => counts((at.getTime() - NOW) / 60_000 + 100));
     const response = await trendsApp(fetchLotsAt).request('/api/trends?ids=ACB,NOPE');
     expect(response.status).toBe(200);
     const body = trendsResponseSchema.parse(await response.json());
-    expect(body.slots[0]).toBe('2026-12-06T05:40:00.000Z');
+    expect(body.slots[0]).toBe('2026-12-06T06:10:00.000Z');
     expect(body.slots.at(-1)).toBe('2026-12-06T06:40:00.000Z');
-    expect(body.lots).toEqual({ ACB: [33, 43, 53, 63, 73, 83, 93] });
+    expect(body.lots).toEqual({ ACB: [63, 73, 83, 93] });
   });
 
   it('fetches each slot once and shares it through the store', async () => {
@@ -49,19 +49,19 @@ describe('GET /api/trends', () => {
     const fetchLotsAt = vi.fn(async () => counts(10));
     await trendsApp(fetchLotsAt, store).request('/api/trends?ids=ACB');
     await trendsApp(fetchLotsAt, store).request('/api/trends?ids=ACB');
-    expect(fetchLotsAt).toHaveBeenCalledTimes(7);
+    expect(fetchLotsAt).toHaveBeenCalledTimes(4);
   });
 
   it('leaves a slot that failed empty, and fails only when every slot did', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const oneDown = vi.fn(async (at: Date) => {
-      if (at.getTime() === Date.parse('2026-12-06T05:40:00Z')) throw new Error('down');
+      if (at.getTime() === Date.parse('2026-12-06T06:10:00Z')) throw new Error('down');
       return counts(10);
     });
     const body = trendsResponseSchema.parse(
       await (await trendsApp(oneDown).request('/api/trends?ids=ACB')).json(),
     );
-    expect(body.lots.ACB).toEqual([null, 10, 10, 10, 10, 10, 10]);
+    expect(body.lots.ACB).toEqual([null, 10, 10, 10]);
 
     const allDown = await trendsApp(async () => Promise.reject(new Error('down'))).request(
       '/api/trends?ids=ACB',

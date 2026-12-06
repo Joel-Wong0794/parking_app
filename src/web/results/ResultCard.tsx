@@ -24,7 +24,7 @@ type Props = {
   rank: number | null;
   /** The searched place's own carpark, shown first. */
   atDestination: boolean;
-  /** HDB lots free at each 10-minute slot of the past hour, oldest first; null when not loaded. */
+  /** HDB lots free at each 10-minute slot of the past 30 minutes, oldest first; null when not loaded. */
   history: (number | null)[] | null;
   /** False when the list states one shared price in its count line instead. */
   showPrice: boolean;
@@ -81,7 +81,7 @@ export function ResultCard({
   const caveats = row.cost.kind === 'priced' ? row.cost.caveats : [];
   const cost = describeCost(row, hours);
   const total = row.lots?.total ?? null;
-  // An old count says nothing about the last hour, so it gets no trend.
+  // An old count says nothing about the last 30 minutes, so it gets no trend.
   const current = staleCount ? null : row.available;
   const trend = history ? describeTrend(history[0], current, total) : null;
   const lastHour = history && current !== null ? [...history, current] : null;
@@ -224,7 +224,7 @@ export function ResultCard({
               <Row term="Total car lots" value={total !== null ? String(total) : 'Not available'} />
               {lastHour && lastHour[0] !== null && (
                 <div className={styles.row}>
-                  <dt>Last hour</dt>
+                  <dt>Last 30 min</dt>
                   <dd className={styles.lastHour}>
                     <LotsSparkline points={lastHour} total={total} />
                     <span className="tabular">
@@ -301,13 +301,13 @@ export function ResultCard({
 
 const TREND_ARROW = { up: '↑', down: '↓', steady: '→' } as const;
 
-/** "↓ 42 in 1 hr" under the lots count; amber with words when filling fast, never colour alone. */
+/** "↓ 12 in 30 min" under the lots count; amber with words when filling fast, never colour alone. */
 function TrendLine({ trend }: { trend: Trend }) {
   const size = Math.abs(trend.change);
   const spoken =
     trend.direction === 'steady'
-      ? 'Steady over the last hour'
-      : `${size} ${trend.direction === 'down' ? 'fewer' : 'more'} lots free than an hour ago${trend.fillingFast ? ', filling fast' : ''}`;
+      ? 'Steady over the last 30 minutes'
+      : `${size} ${trend.direction === 'down' ? 'fewer' : 'more'} lots free than 30 minutes ago${trend.fillingFast ? ', filling fast' : ''}`;
   return (
     <p
       className={`${styles.trend} tabular`}
@@ -315,7 +315,7 @@ function TrendLine({ trend }: { trend: Trend }) {
       data-fast={trend.fillingFast || undefined}
     >
       <span aria-hidden="true">
-        {TREND_ARROW[trend.direction]} {trend.direction === 'steady' ? 'Steady for' : `${size} in`} 1 hr
+        {TREND_ARROW[trend.direction]} {trend.direction === 'steady' ? 'Steady for' : `${size} in`} 30 min
         {trend.fillingFast && ', filling fast'}
       </span>
       <span className="visually-hidden">{spoken}</span>

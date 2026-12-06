@@ -6,9 +6,9 @@ type PastCounts = Record<string, number>;
 
 /**
  * A past snapshot never changes, so each 10-minute slot is fetched once and shared by every request
- * through the store. Two hours covers the oldest slot still in use (70 minutes) with room to spare.
+ * through the store. An hour covers the oldest slot still in use (40 minutes) with room to spare.
  */
-const SLOT_TTL_SECONDS = 2 * 60 * 60;
+const SLOT_TTL_SECONDS = 60 * 60;
 
 /**
  * Lots free at each slot time, in order. A slot that cannot be loaded is null and is not cached, so

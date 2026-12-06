@@ -117,7 +117,7 @@ export function createApp({ store, carparks, uraRates = {}, mallRates = [], prov
     return c.json(body);
   });
 
-  // Lots free over the past hour, for the trend arrow and chart. HDB carparks only.
+  // Lots free over the past 30 minutes, for the trend arrow and chart. HDB carparks only.
   app.get('/trends', zValidator('query', trendsQuerySchema, rejectInvalid), async (c) => {
     if (!providers.fetchLotsAt) return c.json({ error: 'Recent counts are not available.' }, 503);
     const slots = trendSlots((now ?? Date.now)());
