@@ -11,7 +11,12 @@ async function expectNoSeriousA11yViolations(page: Page) {
   expect(serious.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 }
 
-test('first visit shows the intro without asking for location', async ({ page }) => {
+/** Phones open on the map; most tests read the list. */
+const openList = (page: Page) => page.getByRole('button', { name: 'List', exact: true }).click();
+
+test('first visit opens the map, and the list shows the intro, without asking for location', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     const counter = window as unknown as { geoCalls: number };
     counter.geoCalls = 0;
@@ -22,6 +27,12 @@ test('first visit shows the intro without asking for location', async ({ page })
     };
   });
   await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('link', { name: 'OneMap' })).toBeVisible();
+  await openList(page);
   await expect(page.getByText("Enter where you're going to see nearby carparks.")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { geoCalls: number }).geoCalls)).toBe(0);
   await expectNoSeriousA11yViolations(page);
@@ -31,6 +42,7 @@ test('a quick pick shows ranked carparks with price, lots, status and walk', asy
   // A weekday afternoon: on Sundays and public holidays HDB free-parking rules make prices differ, so the
   // shared-price line below would not appear.
   await page.goto('/?start=2030-03-05T14:00');
+  await openList(page);
   await page.getByRole('button', { name: 'Ang Mo Kio Hub' }).click();
 
   await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
@@ -52,6 +64,7 @@ test('changing parking time from 1h to 4h updates the estimate in one tap, and s
   page,
 }) => {
   await page.goto(`${AMK_HUB}&h=1`);
+  await openList(page);
   const count = page.getByText(/carparks within 1 km/);
   await expect(count).toContainText('all S$1.20 for 1h');
 
@@ -59,6 +72,7 @@ test('changing parking time from 1h to 4h updates the estimate in one tap, and s
   await expect(count).toContainText('all S$4.80 for 4h');
 
   await page.reload();
+  await openList(page);
   await expect(count).toContainText('all S$4.80 for 4h');
   await expect(page.getByRole('button', { name: '4h', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -66,6 +80,7 @@ test('changing parking time from 1h to 4h updates the estimate in one tap, and s
 test('"Free parking only" with no free carparks names the filter and can show the rest', async ({ page }) => {
   // Monday 10:00 am: no HDB carpark is free, so the filter removes every result.
   await page.goto(`${AMK_HUB}&free=1`);
+  await openList(page);
 
   await expect(page.getByText('No free carparks within 1 km for this visit.')).toBeVisible();
   await expect(page.getByText(/No carparks found/)).toHaveCount(0);
@@ -77,6 +92,7 @@ test('"Free parking only" with no free carparks names the filter and can show th
 
 test('"Hide full" keeps carparks with no free lots out of the main list', async ({ page }) => {
   await page.goto(AMK_HUB);
+  await openList(page);
   await expect(page.getByRole('article').first()).toBeVisible();
   // Everything outside the collapsed "Unavailable" group is the main list.
   await expect(page.locator('article:not(details article) [data-status="full"]')).toHaveCount(0);
@@ -84,6 +100,7 @@ test('"Hide full" keeps carparks with no free lots out of the main list', async 
 
 test('details open in place and Escape returns focus to the toggle', async ({ page }) => {
   await page.goto(AMK_HUB);
+  await openList(page);
   const card = page.getByRole('article').first();
   const toggle = card.getByRole('button', { name: 'Details' });
   await toggle.click();
@@ -100,6 +117,7 @@ test('HDB cards show how lots free moved over the past 30 minutes, with a chart 
   page,
 }) => {
   await page.goto(AMK_HUB);
+  await openList(page);
   // The fixture server makes up past counts: each carpark drifts by a fixed amount per 10 minutes.
   const card = page
     .getByRole('article')
@@ -112,7 +130,7 @@ test('HDB cards show how lots free moved over the past 30 minutes, with a chart 
   await expect(card.getByText(/\d+ → \d+ lots free/)).toBeVisible();
 });
 
-test('the map uses OneMap tiles only and a pin opens its card', async ({ page }) => {
+test('the map uses OneMap tiles only, and a pin shows its card over the map', async ({ page }) => {
   const tileHosts = new Set<string>();
   page.on('request', (request) => {
     if (request.resourceType() === 'image' && request.url().endsWith('.png')) {
@@ -120,11 +138,25 @@ test('the map uses OneMap tiles only and a pin opens its card', async ({ page })
     }
   });
   await page.goto(AMK_HUB);
-  await page.getByRole('button', { name: 'Map', exact: true }).click();
   await expect(page.getByRole('link', { name: 'OneMap' })).toBeVisible();
 
-  await page.locator('.leaflet-marker-icon[title*="lots free"]').first().click();
-  await expect(page.locator('article[data-selected]')).toBeVisible();
+  const pin = page.locator('.leaflet-marker-icon[title*="lots free"]').first();
+  const name = (await pin.getAttribute('title'))!.split(':')[0]!;
+  await pin.click();
+  const floating = page.getByRole('region', { name: 'Selected carpark' });
+  await expect(floating.getByRole('heading', { name })).toBeVisible();
+  await expect(floating.getByRole('link', { name: 'Directions' })).toBeVisible();
+  // It stays on the map; the list has the same carpark selected.
+  await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await floating.getByRole('button', { name: 'Close' }).click();
+  await expect(floating).toHaveCount(0);
+
+  await pin.click();
+  await openList(page);
+  await expect(page.locator('article[data-selected]')).toContainText(name);
   expect([...tileHosts].filter((host) => host !== 'www.onemap.gov.sg')).toEqual([]);
 });
 
@@ -134,7 +166,10 @@ test('searching a place puts its own carpark first and selected, then the rest b
   await page.goto('/?start=2030-03-05T14:00');
   await page.getByRole('combobox').fill('toa payoh');
   await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
+  // On the map, the destination's own carpark is selected, so its card floats over the map.
+  await expect(page.getByRole('region', { name: 'Selected carpark' })).toContainText('190 Toa Payoh Central');
 
+  await openList(page);
   const cards = page.getByRole('article');
   // Blk 190 Toa Payoh Central MSCP is about 70 m from the hub.
   await expect(cards.first()).toContainText('At your destination');
@@ -146,7 +181,6 @@ test('searching a place puts its own carpark first and selected, then the rest b
 
 test('before any search, zooming the map in offers to show carparks in that area', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Map', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Zoom in to show carparks here' })).toBeDisabled();
   const showArea = page.getByRole('button', { name: 'Show carparks in this area' });
   // Leaflet ignores clicks while a zoom animation runs, so zoom one step at a time until the area is small enough.
@@ -155,7 +189,7 @@ test('before any search, zooming the map in offers to show carparks in that area
     await expect(showArea).toBeEnabled({ timeout: 1000 });
   }).toPass();
   await showArea.click();
-  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await openList(page);
   await expect(page.getByText('Showing every carpark in the map area you chose.')).toBeVisible();
   await expect(page.getByRole('combobox', { name: /Search address/ })).toHaveValue('Map area');
 });
@@ -167,6 +201,7 @@ const horizontalOverflow = (page: Page) =>
 
 test('no horizontal page overflow on phones', async ({ page }) => {
   await page.goto(AMK_HUB);
+  await openList(page);
   await expect(page.getByRole('article').first()).toBeVisible();
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 });
@@ -188,6 +223,7 @@ test.describe('use my location', () => {
       await page.goto('/');
       await page.getByRole('button', { name: 'Use my location' }).click();
       await expect(page.getByRole('combobox')).toHaveValue('Ang Mo Kio Hub');
+      await openList(page);
       await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
       await expect(page.getByRole('article').first()).toContainText('from you');
       // The device position is never written to the URL.
@@ -218,6 +254,7 @@ test.describe('use my location', () => {
       );
       await page.getByRole('combobox').fill('bishan');
       await page.getByRole('option', { name: /Bishan MRT Station/ }).click();
+      await openList(page);
       await expect(page.getByText(/\d+ carparks within 1 km/)).toBeVisible();
     });
   });

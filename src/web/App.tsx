@@ -11,6 +11,7 @@ import { DurationPicker } from './filters/DurationPicker';
 import { Filters } from './filters/Filters';
 import { ListIcon, MapIcon, RefreshIcon } from './icons';
 import { MapView } from './map/MapView';
+import { ResultCard } from './results/ResultCard';
 import { ResultList, ResultSkeletons } from './results/ResultList';
 import { useAnnouncement } from './results/useAnnouncement';
 import { useCarparkResults } from './results/useCarparkResults';
@@ -30,7 +31,8 @@ const sameDestination = (a: Destination | null, b: Destination | null) =>
 export function App() {
   const [state, update] = useSearchState();
   const [origin, setOrigin] = useState<GeoFix | null>(null);
-  const [view, setView] = useState<View>('list');
+  // Phones open on the map; wider screens show both, so the view only matters below 768px.
+  const [view, setView] = useState<View>('map');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const { destination } = state;
@@ -93,13 +95,9 @@ export function App() {
     }
   }, [locate, update]);
 
-  const selectFromMap = useCallback(
-    (id: string) => {
-      setSelectedId(id);
-      if (isPhone) setView('list');
-    },
-    [isPhone],
-  );
+  // On phones the selected carpark's card floats over the map, so a pin no longer switches to the list.
+  const selectFromMap = useCallback((id: string) => setSelectedId(id), []);
+  const clearSelection = useCallback(() => setSelectedId(null), []);
 
   const showOnMap = useCallback((id: string) => {
     setSelectedId(id);
@@ -121,6 +119,24 @@ export function App() {
   const mapRows = useMemo(
     () => (results.ranked ? [...results.ranked.main, ...results.ranked.unavailable] : []),
     [results.ranked],
+  );
+  const selectedRow = mapRows.find((row) => row.id === selectedId) ?? null;
+  const mapCard = isPhone && view === 'map' && selectedRow && (
+    <div className={styles.mapCard} role="region" aria-label="Selected carpark">
+      <ResultCard
+        key={selectedRow.id}
+        row={selectedRow}
+        rank={null}
+        atDestination={selectedRow.id === results.ranked?.pinnedId}
+        history={results.trends?.[selectedRow.id] ?? null}
+        showPrice
+        hours={state.hours}
+        origin={origin}
+        selected={false}
+        onHover={setHoveredId}
+        onClose={clearSelection}
+      />
+    </div>
   );
   const fetchedAt = results.availability ? new Date(results.availability.fetchedAt) : null;
 
@@ -261,6 +277,8 @@ export function App() {
             onSelect={selectFromMap}
             onSearchArea={searchArea}
             onLocate={canLocate ? locateMe : undefined}
+            overlay={mapCard || undefined}
+            onMapClick={isPhone ? clearSelection : undefined}
           />
         </section>
       </div>

@@ -44,6 +44,14 @@ export function SlidersIcon({ size = 18 }: IconProps) {
   );
 }
 
+export function CloseIcon({ size = 20 }: IconProps) {
+  return (
+    <svg {...svgProps(size)}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
 export function ListIcon({ size = 20 }: IconProps) {
   return (
     <svg {...svgProps(size)}>

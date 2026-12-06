@@ -14,6 +14,7 @@ import {
   formatPrice,
   wazeUrl,
 } from '../format';
+import { CloseIcon } from '../icons';
 import { LotsSparkline } from './LotsSparkline';
 import styles from './Results.module.css';
 import { StatusBadge } from './StatusBadge';
@@ -32,7 +33,10 @@ type Props = {
   origin: LatLng | null;
   selected: boolean;
   onHover: (id: string | null) => void;
-  onShowOnMap: (id: string) => void;
+  /** Omitted where the card already floats over the map. */
+  onShowOnMap?: (id: string) => void;
+  /** Shows a close button in the header (the card floating over the map on phones). */
+  onClose?: () => void;
 };
 
 const BASIS_NOTE = {
@@ -68,6 +72,7 @@ export function ResultCard({
   selected,
   onHover,
   onShowOnMap,
+  onClose,
 }: Props) {
   const [open, setOpen] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
@@ -140,6 +145,16 @@ export function ResultCard({
           {carparkName(row)}
         </h3>
         <StatusBadge status={row.status} />
+        {onClose && (
+          <button
+            type="button"
+            className={`btn btn-icon ${styles.close}`}
+            aria-label="Close"
+            onClick={onClose}
+          >
+            <CloseIcon />
+          </button>
+        )}
       </header>
       {atDestination && <p className={styles.destinationTag}>At your destination</p>}
 
@@ -292,9 +307,11 @@ export function ResultCard({
           <a className="btn" href={wazeUrl(row)} target="_blank" rel="noopener noreferrer">
             Open in Waze
           </a>
-          <button type="button" className="btn" onClick={() => onShowOnMap(row.id)}>
-            Show on map
-          </button>
+          {onShowOnMap && (
+            <button type="button" className="btn" onClick={() => onShowOnMap(row.id)}>
+              Show on map
+            </button>
+          )}
         </div>
       </div>
     </article>
