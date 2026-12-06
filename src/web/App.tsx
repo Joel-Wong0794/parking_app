@@ -226,6 +226,7 @@ export function App() {
                 )}
                 <ResultList
                   main={results.ranked.main}
+                  trends={results.trends}
                   unavailable={results.ranked.unavailable}
                   filteredOut={results.ranked.filteredOut}
                   freeOnly={state.freeOnly}

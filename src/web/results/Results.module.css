@@ -132,6 +132,40 @@
   color: var(--status-bad);
 }
 
+/* Change in lots free over the past hour (HDB only). */
+.trend {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.trend[data-direction='up'] {
+  color: var(--status-good);
+}
+.trend[data-fast] {
+  color: var(--status-warn);
+  font-weight: 600;
+}
+
+.lastHour {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sparkline {
+  flex: none;
+}
+.sparkline polyline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sparkline circle {
+  fill: var(--accent);
+}
+
 .bar {
   height: 4px;
   margin-top: var(--space-3);

@@ -25,6 +25,21 @@ always means more space.
 A count over 60 minutes old (`STALE_LOTS_MS`) is still shown, muted, as "Last counted <time>", with the
 day added when it is not today. In a recorded live feed about 1.5% of carparks were that old.
 
+## Lots over the past hour (HDB only)
+
+Code: `src/shared/domain/lot-trend.ts`, `src/server/trends.ts` · Test: `lot-trend.test.ts`, `app.test.ts`
+
+- `/api/trends` reads data.gov.sg's snapshot at the current 10-minute boundary and the six before it
+  (its `date_time` parameter). Each snapshot is cached for 2 hours and shared, since it never changes.
+  A snapshot that fails to load leaves a gap and is retried by the next request.
+- The card compares the current count with the one an hour ago: under 3 lots or under 5% of the total
+  is "→ Steady for 1 hr", otherwise "↑ N in 1 hr" or "↓ N in 1 hr". A fall of at least 10 lots and 20%
+  of the total adds ", filling fast" in amber.
+- No count an hour ago, or a count over 60 minutes old, means no trend. Details show a small line of
+  the hour's counts and "<then> → <now> lots free".
+- Trends never change the order of the list. Malls and URA carparks have none: LTA DataMall keeps no
+  history.
+
 ## Parsing data.gov.sg availability
 
 Code: `src/server/providers/datagov.ts` · Test: `datagov.test.ts`

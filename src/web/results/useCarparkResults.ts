@@ -13,6 +13,7 @@ import { estimateUraCost } from '../../shared/domain/ura-rates';
 import { fetchCarparks } from '../api';
 import { areaCenter, areaRadius, isInArea, type MapArea } from '../map/area';
 import { MAP_AREA_LABEL, type SearchState } from '../useSearchState';
+import { useCarparkTrends } from './useCarparkTrends';
 
 export type ResultRow = CarparkResult & Rankable & { cost: CostEstimate };
 
@@ -87,8 +88,19 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
     return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly }, pinned?.id ?? null);
   }, [shown, destination, area, hours, start, sort, hideFull, freeOnly, nightOnly]);
 
+  // Trends are HDB-only (LTA DataMall has no history) and load after the list, never delaying it.
+  const hdbIds = useMemo(
+    () =>
+      ranked
+        ? [...ranked.main, ...ranked.unavailable].filter((row) => row.source === 'hdb').map((row) => row.id)
+        : [],
+    [ranked],
+  );
+  const trends = useCarparkTrends(hdbIds);
+
   return {
     ranked,
+    trends,
     availability: shown?.availability ?? null,
     isLoading: destination !== null && shown === null && query.isFetching,
     /** True while a new radius loads over the previous results. */

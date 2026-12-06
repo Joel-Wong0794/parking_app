@@ -5,19 +5,25 @@ import {
   carparksQuerySchema,
   geocodeQuerySchema,
   reverseQuerySchema,
+  trendsQuerySchema,
   type CarparksResponse,
   type Place,
+  type TrendsResponse,
 } from '../shared/api-schemas.js';
 import type { CarparkInfo, Lots, OtherCarpark } from '../shared/domain/carpark.js';
 import { distanceMeters, isWithinBox, type LatLng } from '../shared/domain/geo.js';
+import { trendSlots } from '../shared/domain/lot-trend.js';
 import { createRatesLookup, type MallRates } from '../shared/domain/mall-rates.js';
 import type { UraRateBand } from '../shared/domain/ura-rates.js';
 import { getAvailability, type AvailabilitySnapshot } from './availability.js';
 import { NotConfiguredError, ProviderError } from './providers/errors.js';
 import type { Store } from './store.js';
+import { getPastCounts } from './trends.js';
 
 export type Providers = {
   fetchLots(): Promise<Record<string, Lots>>;
+  /** The HDB snapshot data.gov.sg held at a past moment. Undefined when there is no history. */
+  fetchLotsAt?: (at: Date) => Promise<Record<string, Lots>>;
   /** LTA and URA carparks from LTA DataMall. Undefined when no account key is set. */
   fetchOtherCarparks?: () => Promise<OtherCarpark[]>;
   search(query: string): Promise<Place[]>;
@@ -108,6 +114,24 @@ export function createApp({ store, carparks, uraRates = {}, mallRates = [], prov
       availability: { fetchedAt: availability.snapshot.fetchedAt, stale: availability.stale },
     };
     c.header('Cache-Control', 'no-store');
+    return c.json(body);
+  });
+
+  // Lots free over the past hour, for the trend arrow and chart. HDB carparks only.
+  app.get('/trends', zValidator('query', trendsQuerySchema, rejectInvalid), async (c) => {
+    if (!providers.fetchLotsAt) return c.json({ error: 'Recent counts are not available.' }, 503);
+    const slots = trendSlots((now ?? Date.now)());
+    const past = await getPastCounts(store, providers.fetchLotsAt, slots);
+    if (past.every((counts) => counts === null)) {
+      return c.json({ error: "Can't load recent counts. Try again." }, 502);
+    }
+    const ids = c.req.valid('query').ids.filter((id) => knownIds.has(id));
+    const body: TrendsResponse = {
+      slots: slots.map((slot) => new Date(slot).toISOString()),
+      lots: Object.fromEntries(ids.map((id) => [id, past.map((counts) => counts?.[id] ?? null)])),
+    };
+    // Slots move every 10 minutes; a short CDN cache lets nearby users share a response.
+    c.header('Cache-Control', 'public, s-maxage=60');
     return c.json(body);
   });
 

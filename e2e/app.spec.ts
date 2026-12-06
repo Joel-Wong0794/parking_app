@@ -96,6 +96,20 @@ test('details open in place and Escape returns focus to the toggle', async ({ pa
   await expect(toggle).toBeFocused();
 });
 
+test('HDB cards show how lots free moved over the past hour, with a chart in Details', async ({ page }) => {
+  await page.goto(AMK_HUB);
+  // The fixture server makes up past counts: each carpark drifts by a fixed amount per 10 minutes.
+  const card = page
+    .getByRole('article')
+    .filter({ hasText: /[↑↓] \d+ in 1 hr/ })
+    .first();
+  await expect(card).toBeVisible();
+  await expect(card.getByText(/\d+ (fewer|more) lots free than an hour ago/)).toBeAttached();
+  await card.getByRole('button', { name: 'Details' }).click();
+  await expect(card.getByText('Last hour')).toBeVisible();
+  await expect(card.getByText(/\d+ → \d+ lots free/)).toBeVisible();
+});
+
 test('the map uses OneMap tiles only and a pin opens its card', async ({ page }) => {
   const tileHosts = new Set<string>();
   page.on('request', (request) => {
