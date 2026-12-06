@@ -42,12 +42,17 @@ First time running e2e or icons: `npx playwright install chromium`.
 ## How it is built
 
 ```
-Phone (React PWA)  ──/api/*──►  Vercel Function (Hono)  ──►  data.gov.sg (HDB live lots)
+Phone (React PWA)  ──/api/*──►  Vercel Function (Hono)  ──►  data.gov.sg (HDB live and past lots)
   src/web                         src/server               ──►  LTA DataMall (mall/URA live lots)
                                                            ──►  OneMap (address search)
       └──── both import src/shared (pure rules + API schemas) ────┘
                                        └──►  Upstash Redis (shared state)
+                Upstash QStash ──every 10 min──► /api/record (mall/URA trend recordings)
 ```
+
+The full picture, including a search step by step and how lot trends work, is in
+[docs/architecture.excalidraw](docs/architecture.excalidraw). Open it at excalidraw.com (Menu → Open) or
+with the VS Code Excalidraw extension.
 
 - **`src/shared/domain`**: the business rules (pricing, availability status, ranking, Singapore time,
   distance). Pure functions: no network, no clock, no environment. Most tests live here.

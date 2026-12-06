@@ -7,6 +7,9 @@
 3. `npm run check` and `npm run e2e` must pass locally; CI runs the same on every pull request
    (see "CI/CD" in the README). After merging, check the Deploy smoke test run for production.
 4. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, …).
+5. If the change adds or alters a route, external service, Redis key, schedule, data file or the search or
+   trend flow, update `docs/architecture.excalidraw` in the same pull request
+   (`.claude/skills/update-architecture/SKILL.md`).
 
 ## Code conventions
 
