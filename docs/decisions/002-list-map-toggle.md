@@ -11,3 +11,8 @@ common source of mobile and accessibility bugs.
 
 **Consequences.** Simpler code and fewer scroll bugs. Users switch views with one tap instead of
 seeing both at once. Revisit only if user testing asks for it.
+
+**Update 2026-12-06.** Phones now open on the map, and tapping a pin shows the carpark's card floating
+over the lower half of the map instead of switching to the list. The card is fixed, not draggable: it
+is at most half the screen tall and scrolls inside itself when Details are open, so the scroll problems
+above don't come back. The List/Map bar stays.

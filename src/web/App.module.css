@@ -81,6 +81,17 @@
   min-height: 0;
 }
 
+/* The selected carpark's card over the lower part of the map on phones. Not draggable (see
+   docs/decisions/002-list-map-toggle.md): it scrolls inside itself when Details make it taller. */
+.mapCard {
+  width: 100%;
+  max-height: 50dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-card);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
 .tabbar {
   display: grid;
   grid-template-columns: 1fr 1fr;

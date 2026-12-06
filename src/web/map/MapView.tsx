@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LatLng } from '../../shared/domain/geo';
 import { STATUS_LABEL } from '../../shared/domain/status';
 import { carparkName } from '../format';
@@ -25,6 +25,10 @@ type Props = {
   onSelect: (id: string) => void;
   onSearchArea: (area: MapArea) => void;
   onLocate?: () => void;
+  /** Floats over the lower part of the map (the selected carpark's card on phones). */
+  overlay?: ReactNode;
+  /** A tap on the map itself, not on a pin or button. */
+  onMapClick?: () => void;
 };
 
 const toArea = (bounds: L.LatLngBounds): MapArea => ({
@@ -82,12 +86,18 @@ export function MapView({
   onSelect,
   onSearchArea,
   onLocate,
+  overlay,
+  onMapClick,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const pinsRef = useRef<L.LayerGroup | null>(null);
   const placesRef = useRef<L.LayerGroup | null>(null);
   const fittedFor = useRef<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const mapClickRef = useRef(onMapClick);
+  mapClickRef.current = onMapClick;
+  const hasOverlay = Boolean(overlay);
   const [zoom, setZoom] = useState(12);
   const [view, setView] = useState<MapArea | null>(null);
 
@@ -113,8 +123,11 @@ export function MapView({
     darkScheme.addEventListener('change', onSchemeChange);
     pinsRef.current = L.layerGroup().addTo(map);
     placesRef.current = L.layerGroup().addTo(map);
+    map.on('click', () => mapClickRef.current?.());
     map.on('zoomend', () => setZoom(map.getZoom()));
     map.on('moveend', () => setView(toArea(map.getBounds())));
+    // The first view is set before these listeners exist; phones now open on the map, so read it here.
+    setView(toArea(map.getBounds()));
     mapRef.current = map;
     return () => {
       darkScheme.removeEventListener('change', onSchemeChange);
@@ -225,13 +238,20 @@ export function MapView({
     map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 17 });
   }, [destination, rows, active, coverage]);
 
-  // Bring the selected carpark into view.
+  // Bring the selected carpark into view, above anything floating over the bottom of the map.
   useEffect(() => {
     const map = mapRef.current;
     const row = rows.find((r) => r.id === selectedId);
     if (!map || !row || !active) return;
-    if (!map.getBounds().pad(-0.1).contains([row.lat, row.lng])) map.panTo([row.lat, row.lng]);
-  }, [selectedId, rows, active]);
+    const size = map.getSize();
+    const covered = hasOverlay ? (bottomRef.current?.offsetHeight ?? 0) : 0;
+    const visibleHeight = size.y - covered;
+    const point = map.latLngToContainerPoint([row.lat, row.lng]);
+    const margin = 48;
+    const inView =
+      point.x > margin && point.x < size.x - margin && point.y > margin && point.y < visibleHeight - margin;
+    if (!inView) map.panBy([point.x - size.x / 2, point.y - visibleHeight / 2]);
+  }, [selectedId, rows, active, hasOverlay]);
 
   // With no results yet (first launch), nothing is covered, so any view can be searched.
   const showAreaButton = active && view !== null && (coverage === null || !coversView(coverage, view));
@@ -250,16 +270,19 @@ export function MapView({
           {areaSearchable ? 'Show carparks in this area' : 'Zoom in to show carparks here'}
         </button>
       )}
-      {onLocate && (
-        <button
-          type="button"
-          className={`btn btn-icon ${styles.recentre}`}
-          onClick={onLocate}
-          aria-label="Recentre on me"
-        >
-          <CrosshairIcon />
-        </button>
-      )}
+      <div ref={bottomRef} className={styles.bottom}>
+        {onLocate && (
+          <button
+            type="button"
+            className={`btn btn-icon ${styles.recentre}`}
+            onClick={onLocate}
+            aria-label="Recentre on me"
+          >
+            <CrosshairIcon />
+          </button>
+        )}
+        {overlay}
+      </div>
     </div>
   );
 }

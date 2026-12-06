@@ -25,9 +25,25 @@
   color: var(--text-muted);
 }
 
-.recentre {
+/* Recentre button and, on phones, the selected carpark's card, stacked over the bottom of the map.
+   Clicks pass through the empty space to the map. */
+.bottom {
   position: absolute;
   right: var(--space-3);
   bottom: calc(var(--space-6) + var(--space-3));
+  left: var(--space-3);
   z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.bottom > * {
+  pointer-events: auto;
+}
+
+.recentre {
+  flex: none;
 }

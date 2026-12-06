@@ -15,9 +15,10 @@ contrast in both themes.
 ## Layout
 
 - **Phones (< 768px):** header, then search, then one row with parking time (1h–4h, always in view
-  because it changes every price) and the Filters button with its summary, then the list or the
-  map, switched by a List/Map bar at the bottom (thumb reach). Tapping a pin opens the list at that
-  card; "Show on map" in Details does the reverse.
+  because it changes every price) and the Filters button with its summary, then the map or the
+  list, switched by a List/Map bar at the bottom (thumb reach). Phones open on the map. Tapping a pin
+  shows that carpark's card floating over the lower half of the map, with Directions and Details;
+  × or a tap on the map closes it. "Show on map" in a list card's Details does the reverse.
 - **Wider screens:** 420px results column beside the map; the List/Map bar is hidden.
 - Filters open in a bottom sheet (`<dialog>`), so they never squeeze the results area.
 - Safe areas (`env(safe-area-inset-*)`) are respected for notches and home indicators.
