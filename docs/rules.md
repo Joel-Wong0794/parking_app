@@ -25,22 +25,25 @@ always means more space.
 A count over 60 minutes old (`STALE_LOTS_MS`) is still shown, muted, as "Last counted <time>", with the
 day added when it is not today. In a recorded live feed about 1.5% of carparks were that old.
 
-## Lots over the past 30 minutes (HDB only)
+## Lots over the past 30 minutes
 
 Code: `src/shared/domain/lot-trend.ts`, `src/server/trends.ts` · Test: `lot-trend.test.ts`, `app.test.ts`
 
-- `/api/trends` reads data.gov.sg's snapshot at the current 10-minute boundary and the three before it
-  (its `date_time` parameter). Each snapshot is cached for an hour and shared, since it never changes.
-  A snapshot that fails to load leaves a gap and is retried by the next request.
+- HDB: `/api/trends` reads data.gov.sg's snapshot at the current 10-minute boundary and the three before
+  it (its `date_time` parameter). Each snapshot is cached for an hour and shared, since it never
+  changes. A snapshot that fails to load leaves a gap and is retried by the next request.
+- Malls, developments and URA carparks: LTA DataMall keeps no history, so the server records the first
+  DataMall count in each 10-minute slot (kept for an hour). Every live refresh records, and a QStash
+  schedule calls `/api/record` every 10 minutes from 7:00 am to 11:50 pm so slots fill in while nobody
+  has the app open. `/api/record` fetches DataMall only, and nothing when its slot is already recorded.
 - The card compares the current count with the one at the boundary 30 minutes before the current one
   (so 30 to 40 minutes back): under 3 lots or under 5% of the total is "→ Steady for 30 min",
   otherwise "↑ N in 30 min" or "↓ N in 30 min". A fall of at least 5 lots and 10% of the total adds
-  ", filling fast" in amber.
+  ", filling fast" in amber. Without a published total (DataMall), only the lot counts apply.
 - The change is net: cars arriving and leaving in between cancel out.
 - No count from 30 minutes ago, or a count over 60 minutes old, means no trend. Details show a small
   line of the counts and "<then> → <now> lots free".
-- Trends never change the order of the list. Malls and URA carparks have none: LTA DataMall keeps no
-  history.
+- Trends never change the order of the list.
 
 ## Parsing data.gov.sg availability
 

@@ -25,14 +25,14 @@ export const geocodeQuerySchema = z.object({ q: z.string().trim().min(2).max(100
 
 export const reverseQuerySchema = z.object({ lat: latitude, lng: longitude });
 
-/** Comma-separated HDB carpark numbers, e.g. "ACB,J57L". */
+/** Comma-separated carpark ids: HDB numbers ("ACB") and DataMall ids ("LTA-12", "URA-A0004"). */
 export const trendsQuerySchema = z.object({
   ids: z
     .string()
     .transform((value) => value.split(','))
     .pipe(
       z
-        .array(z.string().regex(/^[A-Z0-9]{1,8}$/))
+        .array(z.string().regex(/^(?:[A-Z0-9]{1,8}|(?:LTA|URA)-[A-Za-z0-9]{1,12})$/))
         .min(1)
         .max(MAX_TREND_IDS),
     ),

@@ -88,15 +88,13 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
     return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly }, pinned?.id ?? null);
   }, [shown, destination, area, hours, start, sort, hideFull, freeOnly, nightOnly]);
 
-  // Trends are HDB-only (LTA DataMall has no history) and load after the list, never delaying it.
-  const hdbIds = useMemo(
+  // Trends load after the list, never delaying it. Carparks with no count have nothing to compare.
+  const trendIds = useMemo(
     () =>
-      ranked
-        ? [...ranked.main, ...ranked.unavailable].filter((row) => row.source === 'hdb').map((row) => row.id)
-        : [],
+      ranked ? [...ranked.main, ...ranked.unavailable].filter((row) => row.lots).map((row) => row.id) : [],
     [ranked],
   );
-  const trends = useCarparkTrends(hdbIds);
+  const trends = useCarparkTrends(trendIds);
 
   return {
     ranked,

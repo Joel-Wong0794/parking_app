@@ -69,10 +69,70 @@ describe('GET /api/trends', () => {
     expect(allDown.status).toBe(502);
   });
 
+  describe('malls and URA carparks (recorded by the server)', () => {
+    const mall = (available: number): OtherCarpark[] => [
+      {
+        id: 'LTA-1',
+        name: 'Test Mall',
+        area: 'Somewhere',
+        agency: 'LTA',
+        lat: 1.3,
+        lng: 103.85,
+        lots: { available, total: null, updatedAt: '2026-12-06T14:00:00' },
+      },
+    ];
+
+    it('records each 10-minute slot once and serves the recordings as trends', async () => {
+      let at = NOW - 30 * 60_000; // slot 06:10
+      let count = 40;
+      const fetchOtherCarparks = vi.fn(async () => mall(count));
+      const fetchLotsAt = vi.fn(async () => ({}));
+      const app = createApp({
+        store: createMemoryStore(),
+        carparks,
+        providers: { ...createFixtureProviders(), fetchOtherCarparks, fetchLotsAt },
+        now: () => at,
+      });
+      expect(await (await app.request('/api/record', { method: 'POST' })).json()).toEqual({ recorded: true });
+      count = 99;
+      expect(await (await app.request('/api/record')).json()).toEqual({ recorded: false });
+      at = NOW - 10 * 60_000; // slot 06:30
+      count = 25;
+      await app.request('/api/record');
+      expect(fetchOtherCarparks).toHaveBeenCalledTimes(2);
+
+      at = NOW;
+      const body = trendsResponseSchema.parse(await (await app.request('/api/trends?ids=LTA-1')).json());
+      // 06:10 recorded 40 (the second call in that slot changed nothing), 06:20 and 06:40 have none.
+      expect(body.lots).toEqual({ 'LTA-1': [40, null, 25, null] });
+      expect(fetchLotsAt).not.toHaveBeenCalled();
+    });
+
+    it('records the DataMall counts every refresh fetches, so /record has nothing to add', async () => {
+      const fetchOtherCarparks = vi.fn(async () => mall(12));
+      const app = createApp({
+        store: createMemoryStore(),
+        carparks,
+        providers: { ...createFixtureProviders(), fetchOtherCarparks },
+        now: () => NOW,
+      });
+      await app.request(`/api/carparks?${AMK_HUB}`);
+      expect(await (await app.request('/api/record')).json()).toEqual({ recorded: false });
+      expect(fetchOtherCarparks).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a DataMall failure on /record', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const app = appWith({ fetchOtherCarparks: async () => Promise.reject(new Error('down')) });
+      expect((await app.request('/api/record')).status).toBe(502);
+    });
+  });
+
   it.each([
     ['no ids', ''],
     ['a malformed id', 'ids=acb'],
     ['an empty id', 'ids=ACB,'],
+    ['an unknown agency', 'ids=HDB-A2'],
   ])('rejects %s with 400', async (_case, query) => {
     const response = await appWith().request(`/api/trends?${query}`);
     expect(response.status).toBe(400);

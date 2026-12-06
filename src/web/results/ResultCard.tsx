@@ -24,7 +24,7 @@ type Props = {
   rank: number | null;
   /** The searched place's own carpark, shown first. */
   atDestination: boolean;
-  /** HDB lots free at each 10-minute slot of the past 30 minutes, oldest first; null when not loaded. */
+  /** Lots free at each 10-minute slot of the past 30 minutes, oldest first; null when not loaded. */
   history: (number | null)[] | null;
   /** False when the list states one shared price in its count line instead. */
   showPrice: boolean;
@@ -84,7 +84,18 @@ export function ResultCard({
   // An old count says nothing about the last 30 minutes, so it gets no trend.
   const current = staleCount ? null : row.available;
   const trend = history ? describeTrend(history[0], current, total) : null;
-  const lastHour = history && current !== null ? [...history, current] : null;
+  const recent = history && current !== null ? [...history, current] : null;
+  const recentRow = recent && recent[0] !== null && (
+    <div className={styles.row}>
+      <dt>Last 30 min</dt>
+      <dd className={styles.lastHour}>
+        <LotsSparkline points={recent} total={total} />
+        <span className="tabular">
+          {recent[0]} → {current} lots free
+        </span>
+      </dd>
+    </div>
+  );
 
   // Escape closes Details and returns focus to its toggle (listener only while open).
   useEffect(() => {
@@ -222,17 +233,7 @@ export function ResultCard({
                 value={row.gantryHeight !== null ? `${row.gantryHeight} m` : 'Not recorded'}
               />
               <Row term="Total car lots" value={total !== null ? String(total) : 'Not available'} />
-              {lastHour && lastHour[0] !== null && (
-                <div className={styles.row}>
-                  <dt>Last 30 min</dt>
-                  <dd className={styles.lastHour}>
-                    <LotsSparkline points={lastHour} total={total} />
-                    <span className="tabular">
-                      {lastHour[0]} → {current} lots free
-                    </span>
-                  </dd>
-                </div>
-              )}
+              {recentRow}
               <Row term="Decks" value={row.decks > 0 ? String(row.decks) : 'Not recorded'} />
               <Row term="Basement" value={row.basement ? 'Yes' : 'No'} />
             </>
@@ -240,6 +241,7 @@ export function ResultCard({
             <>
               <Row term="Kind" value={AGENCY_LABEL[row.agency]} />
               {row.area && <Row term="Area" value={row.area} />}
+              {recentRow}
               {row.uraRates
                 ? row.uraRates.map((band) => (
                     <Row
