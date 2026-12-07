@@ -49,7 +49,7 @@ test('a quick pick shows ranked carparks with price, lots, status and walk', asy
   const first = page.getByRole('article').first();
   await expect(first).toContainText('#1');
   // HDB prices are flat, so the shared price is stated once in the count line, not on every card.
-  await expect(page.getByText(/\d+ carparks within 1 km · all (S\$\d+\.\d{2}|free) for 2h/)).toBeVisible();
+  await expect(page.getByText(/\d+ carparks within 1 km · all (S\$\d+\.\d{2}|free) for 1h/)).toBeVisible();
   await expect(first).toContainText(/lots free \/ \d+/);
   await expect(first).toContainText('approx. walk');
   await expect(first).toContainText(/Plenty|Limited|Almost full/);
@@ -60,12 +60,11 @@ test('a quick pick shows ranked carparks with price, lots, status and walk', asy
   await expectNoSeriousA11yViolations(page);
 });
 
-test('changing parking time from 1h to 4h updates the estimate in one tap, and survives a reload', async ({
-  page,
-}) => {
-  await page.goto(`${AMK_HUB}&h=1`);
+test('parking time starts at 1h, changes to 4h in one tap, and survives a reload', async ({ page }) => {
+  await page.goto(AMK_HUB);
   await openList(page);
   const count = page.getByText(/carparks within 1 km/);
+  await expect(page.getByRole('button', { name: '1h', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(count).toContainText('all S$1.20 for 1h');
 
   await page.getByRole('group', { name: 'Parking time' }).getByText('4h', { exact: true }).click();
