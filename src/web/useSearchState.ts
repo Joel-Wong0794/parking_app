@@ -26,7 +26,7 @@ export type SearchState = {
   nightOnly: boolean;
 };
 
-export const DEFAULT_HOURS = 2;
+export const DEFAULT_HOURS = 1;
 export const MAX_HOURS = 12;
 const SORT_STORAGE_KEY = 'parkwise.sort';
 

@@ -3,8 +3,8 @@
 Direction (from the v1 spec): calm, utilitarian and trustworthy. No gradients, glows, emoji or
 decorative illustration. One accent colour. Flat surfaces with 1px borders. Lots free and walking
 time are the largest text on every card, with price beside them when prices differ. HDB rates are
-flat, so when every carpark in the list costs the same, the count line states it once ("all S$2.40
-for 2h") and the cards drop the repeated price; Details always lists the estimated cost.
+flat, so when every carpark in the list costs the same, the count line states it once ("all S$1.20
+for 1h") and the cards drop the repeated price; Details always lists the estimated cost.
 
 ## Tokens
 
@@ -14,7 +14,7 @@ contrast in both themes.
 
 ## Layout
 
-- **Phones (< 768px):** header, then search, then one row with parking time (1h–4h, always in view
+- **Phones (< 768px):** header, then search, then one row with parking time (1h–4h, 1h by default, always in view
   because it changes every price) and the Filters button with its summary, then the map or the
   list, switched by a List/Map bar at the bottom (thumb reach). Phones open on the map. Tapping a pin
   shows that carpark's card floating over the lower half of the map, with Directions and Details;
