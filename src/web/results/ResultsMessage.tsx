@@ -74,7 +74,7 @@ export function DataNotices({ error, delayedSince, olderQuery, onRetry }: Notice
           <p>
             Can't load availability. Try again.
             {olderQuery &&
-              ' Showing the last successful results, which may not match your latest search or filters.'}
+              ' Showing the last successful results. They may not match your latest search or filters.'}
           </p>
           <button type="button" className="btn" onClick={onRetry}>
             Retry
