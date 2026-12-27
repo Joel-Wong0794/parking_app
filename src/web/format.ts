@@ -1,5 +1,7 @@
 import type { LatLng } from '../shared/domain/geo';
 
+export { formatPrice } from '../shared/domain/money';
+
 const KEEP_UPPERCASE = new Set(['MSCP', 'HDB', 'MRT', 'PH', 'SUN']);
 
 /** "BLK 700 ANG MO KIO AVENUE 6" → "Blk 700 Ang Mo Kio Avenue 6". */
@@ -24,11 +26,6 @@ export function carparkName(
 ): string {
   const raw = carpark.source === 'hdb' ? carpark.address : carpark.name;
   return raw === raw.toUpperCase() ? formatAddress(raw) : raw;
-}
-
-/** 240 → "S$2.40"; 0 → "Free" (never "S$0.00"). */
-export function formatPrice(cents: number): string {
-  return cents === 0 ? 'Free' : `S$${(cents / 100).toFixed(2)}`;
 }
 
 /** 480 → "480 m"; 1234 → "1.2 km". */
