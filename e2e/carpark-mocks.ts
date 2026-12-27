@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { CarparkResult, CarparksResponse, TrendsResponse } from '../src/shared/api-schemas';
 
 /** A Wednesday morning that is not a public holiday: HDB parking is S$0.60 per half hour. */
-const NOW = '2026-12-09T10:00:00+08:00';
+export const NOW = '2026-12-09T10:00:00+08:00';
 const COUNTED_AT = '2026-12-09T09:59:00';
 
 /** Where the mocked searches are centred. Not near a real carpark: every carpark comes from the mock. */
@@ -67,19 +67,22 @@ function toResult(carpark: MockCarpark): CarparkResult {
   };
 }
 
+type Trends = 'ok' | 'fail' | { delayMs: number };
+
 /** Answers the carpark and trend requests with fixed carparks at a fixed time. Call before `goto`. */
 export async function mockCarparks(
   page: Page,
   options: {
     /** A function is asked again on every request, so a test can change the figures. */
     carparks: MockCarpark[] | (() => MockCarpark[]);
-    trends?: 'ok' | 'fail' | { delayMs: number };
+    /** A function is asked on every request. */
+    trends?: Trends | (() => Trends);
     stale?: boolean;
     /** Asked on every request; anything but 200 fails it. */
     status?: () => number;
   },
 ): Promise<void> {
-  const { trends = 'ok', stale = false, status = () => 200 } = options;
+  const { stale = false, status = () => 200 } = options;
   const current = () => (typeof options.carparks === 'function' ? options.carparks() : options.carparks);
   await page.clock.setFixedTime(NOW);
   await page.route('**/api/carparks?*', (route) => {
@@ -91,6 +94,7 @@ export async function mockCarparks(
     return route.fulfill({ json: body });
   });
   await page.route('**/api/trends?*', async (route) => {
+    const trends = typeof options.trends === 'function' ? options.trends() : (options.trends ?? 'ok');
     if (trends === 'fail') return route.fulfill({ status: 502, json: { error: 'Unavailable' } });
     if (trends !== 'ok') await new Promise((resolve) => setTimeout(resolve, trends.delayMs));
     const body: TrendsResponse = {

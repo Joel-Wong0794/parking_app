@@ -5,12 +5,14 @@ import { applyHeldOrder, type HeldOrder } from './held-order';
 /** How long the order waits for trends before it is held without them. */
 export const HOLD_AFTER_MS = 3000;
 
-type Options = {
+type Options<T> = {
   /** Everything the user chose that decides the order. A new key ranks again. */
   key: string;
-  /** False while the results on screen belong to an earlier search. */
+  /** False while the results on screen belong to an earlier search, or hold nothing to pick. */
   ready: boolean;
   trendsSettled: boolean;
+  /** Whether a carpark is worth offering as the new first one. */
+  isPick: (row: T) => boolean;
 };
 
 /**
@@ -20,7 +22,7 @@ type Options = {
  */
 export function useHeldOrder<T extends { id: string }>(
   fresh: Ranked<T> | null,
-  { key, ready, trendsSettled }: Options,
+  { key, ready, trendsSettled, isPick }: Options<T>,
 ) {
   const [order, setOrder] = useState<HeldOrder | null>(null);
   const held = order?.key === key ? order : null;
@@ -46,6 +48,7 @@ export function useHeldOrder<T extends { id: string }>(
   }, [canHold, trendsSettled, key, hold]);
 
   const ranked = useMemo(() => (fresh && held ? applyHeldOrder(fresh, held) : fresh), [fresh, held]);
-  const changed = held !== null && ranked?.main[0]?.id !== fresh?.main[0]?.id;
+  const first = fresh?.main[0];
+  const changed = held !== null && first !== undefined && isPick(first) && ranked?.main[0]?.id !== first.id;
   return { ranked, held: held !== null, changed, hold, release };
 }

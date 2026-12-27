@@ -34,28 +34,38 @@ export function describePick(pick: Rankable, all: readonly Rankable[], checkSpac
   const problem = checkSpace ? nearestProblem(pick, all) : null;
   if (problem) return problem;
 
+  // The nearest may have no known price, so "nearest" and "cheapest" look at different carparks.
   const rivals = all.filter(
-    (row) => row === pick || (isUsable(row) && spaceGroup(row, checkSpace) === 'clear'),
+    (row) => row === pick || (isUsable(row) && spaceGroup(row, checkSpace) !== 'doubt'),
   );
+  const allPriced = rivals.every((row) => centsOf(row) !== null);
   const lowest = Math.min(...rivals.map((row) => centsOf(row) ?? Infinity));
   const withSpace = checkSpace ? ' with space' : '';
   if (cents <= lowest) {
     const further = walk(pick) - Math.min(...rivals.map(walk));
-    return further === 0
+    if (further > 0) {
+      return `Cheapest${allPriced ? '' : ' known price'}${withSpace}, ${further} min further than the nearest.`;
+    }
+    return allPriced
       ? `Nearest and cheapest${withSpace}.`
-      : `Cheapest${withSpace}, ${further} min further than the nearest.`;
+      : `Nearest${withSpace}, at the cheapest known price.`;
   }
   const cheapest = nearestOf(rivals.filter((row) => centsOf(row) === lowest))!;
   const closer = walk(cheapest) - walk(pick);
-  return `${formatPrice(cents - lowest)} more than the cheapest, but ${closer > 0 ? `${closer} min closer` : 'closer'}.`;
+  return `${formatPrice(cents - lowest)} more than the cheapest${allPriced ? '' : ' known price'}, but ${closer > 0 ? `${closer} min closer` : 'closer'}.`;
 }
 
 /** How a backup compares with the first carpark, or why it can't be used right now. */
-export function describeBackup(row: Rankable, first: Rankable): string {
+export function describeBackup(row: Rankable, first: Rankable, checkSpace: boolean): string {
   if (row.cost.kind === 'not-allowed') return row.cost.reason;
   if (row.status === 'full') return 'Full right now.';
   if (row.status === 'unknown') return 'No current lot count.';
 
+  const comparison = compareWith(row, first);
+  return checkSpace && isRunningOut(row) ? `Running out. ${comparison}` : comparison;
+}
+
+function compareWith(row: Rankable, first: Rankable): string {
   const further = walk(row) - walk(first);
   const walkText =
     further === 0 ? 'same walk' : `${Math.abs(further)} min ${further > 0 ? 'further' : 'closer'}`;

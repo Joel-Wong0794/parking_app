@@ -154,7 +154,7 @@
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
 }
 
-.arrows button:disabled {
+.arrows button[aria-disabled='true'] {
   color: var(--text-muted);
   opacity: 0.5;
 }

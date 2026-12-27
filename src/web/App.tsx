@@ -25,6 +25,7 @@ import { useMediaQuery } from './useMediaQuery';
 import { MAP_AREA_LABEL, useSearchState, type Destination } from './useSearchState';
 
 type View = 'list' | 'map';
+type Selection = { id: string | null; chosenIn: string | null };
 type AreaChoice = { area: MapArea; destination: Destination | null; radius: number };
 
 /** Destinations are re-read from the URL, so compare what they are, not which object they are. */
@@ -36,7 +37,9 @@ export function App() {
   const [origin, setOrigin] = useState<GeoFix | null>(null);
   // Phones open on the map; wider screens show both, so the view only matters below 768px.
   const [view, setView] = useState<View>('map');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // `chosenIn` is the search the user picked it in themselves; null when it was selected for them.
+  const [selection, setSelection] = useState<Selection>({ id: null, chosenIn: null });
+  const selectedId = selection.id;
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const { destination } = state;
   // A map area the user chose to search. It belongs to the destination and radius it was chosen
@@ -51,7 +54,12 @@ export function App() {
   const mapApi = useRef<MapApi | null>(null);
   const { supported: canLocate, locating, error: locationError, locate, clearError } = useGeolocation();
   const results = useCarparkResults(state, area);
-  const { holdOrder, updatePicks } = results;
+  const { holdOrder, updatePicks, orderKey } = results;
+  /** Ranks again and starts at the first pick, whatever was selected. */
+  const startOver = useCallback(() => {
+    setSelection((current) => ({ ...current, chosenIn: null }));
+    updatePicks();
+  }, [updatePicks]);
   const announcement = useAnnouncement(results.dataUpdatedAt);
 
   const coverage = useMemo<Coverage | null>(
@@ -81,16 +89,16 @@ export function App() {
       clearError();
       update({ destination: { lat: place.lat, lng: place.lng, label: place.label, source: 'search' } });
       // Picking the same place again is a new search too: rank again, from the first pick.
-      updatePicks();
+      startOver();
     },
-    [clearError, update, updatePicks],
+    [clearError, update, startOver],
   );
 
   const locateMe = useCallback(async () => {
     const fix = await locate();
     if (!fix) return;
     setOrigin(fix);
-    updatePicks();
+    startOver();
     const point = { lat: roundCoord(fix.lat), lng: roundCoord(fix.lng) };
     const here: Destination = { ...point, label: 'Current location', source: 'location' };
     update({ destination: here });
@@ -109,16 +117,16 @@ export function App() {
     } catch {
       // Keep the "Current location" label.
     }
-  }, [locate, update, updatePicks, mapVisible, state.radius]);
+  }, [locate, update, startOver, mapVisible, state.radius]);
 
   // Tapping a pin or clicking a list card selects the carpark in both. On phones neither switches the
   // view: a pin's card floats over the map, and "Show on map" is the way from the list to the map.
   const selectCarpark = useCallback(
     (id: string | null) => {
       holdOrder();
-      setSelectedId(id);
+      setSelection({ id, chosenIn: id === null ? null : orderKey });
     },
-    [holdOrder],
+    [holdOrder, orderKey],
   );
   const clearSelection = useCallback(() => selectCarpark(null), [selectCarpark]);
 
@@ -130,12 +138,19 @@ export function App() {
     [selectCarpark],
   );
 
-  // Until the order is held, the first carpark that can be used is the selected one. A new search, filter or
-  // sort, and "Update", rank again and so select again. The user's own choice holds the order, so it stays.
-  const firstPickId = results.ranked?.main.find(isUsable)?.id ?? null;
+  // Until the order is held, the first of the suggested carparks that can be used is the selected one. A new
+  // search, filter or sort, and "Update", rank again and so select again. Refresh ranks again too, but keeps
+  // a carpark the user chose: they asked for new figures, not for another carpark.
+  const { ranked, held } = results;
   useEffect(() => {
-    if (!results.held && firstPickId) setSelectedId(firstPickId);
-  }, [results.held, results.orderKey, firstPickId]);
+    if (held || !ranked?.main.some(isUsable)) return;
+    const first = ranked.main.slice(0, PICK_COUNT).find(isUsable) ?? ranked.main[0]!;
+    const isListed = (id: string | null) =>
+      [...ranked.main, ...ranked.unavailable].some((row) => row.id === id);
+    setSelection((current) =>
+      current.chosenIn === orderKey && isListed(current.id) ? current : { id: first.id, chosenIn: null },
+    );
+  }, [held, orderKey, ranked]);
 
   const mapRows = useMemo(
     () => (results.ranked ? [...results.ranked.main, ...results.ranked.unavailable] : []),
@@ -171,7 +186,7 @@ export function App() {
     />
   );
   const picksChangedButton = results.picksChanged && (
-    <button type="button" className={`btn ${styles.picksChanged}`} onClick={updatePicks}>
+    <button type="button" className={`btn ${styles.picksChanged}`} onClick={startOver}>
       Picks changed · Update
     </button>
   );
@@ -180,6 +195,7 @@ export function App() {
       ? mapOverlay({
           results,
           selectedId,
+          isChosen: selection.chosenIn === orderKey,
           hours: state.hours,
           sort: state.sort,
           origin,

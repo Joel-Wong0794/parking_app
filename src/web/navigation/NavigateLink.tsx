@@ -17,7 +17,8 @@ export function NavigateLink({ point, variant }: Props) {
       href={navUrl(app, point)}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => rememberNavApp(app)}
+      // Later, because remembering swaps this link's address, and the browser follows it after the click.
+      onClick={() => setTimeout(() => rememberNavApp(app), 0)}
     >
       {isMain ? 'Navigate with' : 'Open in'} {NAV_LABEL[app]}
     </a>

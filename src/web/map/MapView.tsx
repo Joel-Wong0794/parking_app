@@ -141,7 +141,11 @@ export function MapView({
   /** True while the map moves itself to show the selected pin, which is not the user looking elsewhere. */
   const movingItself = useRef(false);
   const [zoom, setZoom] = useState(12);
+  /** The selected pin the map last moved to, so new figures alone never move it again. */
+  const shownPin = useRef<string | null>(null);
   const [view, setView] = useState<MapArea | null>(null);
+  /** False after the map moved itself: only the user looking elsewhere offers a search of that area. */
+  const [movedByUser, setMovedByUser] = useState(true);
 
   // Create the map once.
   useEffect(() => {
@@ -168,8 +172,9 @@ export function MapView({
     map.on('click', () => mapClickRef.current?.());
     map.on('zoomend', () => setZoom(map.getZoom()));
     map.on('moveend', () => {
-      if (movingItself.current) movingItself.current = false;
-      else setView(visibleArea(map, visibleHeight(map, bottomRef.current, hasOverlayRef.current)));
+      setMovedByUser(!movingItself.current);
+      movingItself.current = false;
+      setView(visibleArea(map, visibleHeight(map, bottomRef.current, hasOverlayRef.current)));
     });
     // The first view is set before these listeners exist; phones now open on the map, so read it here.
     setView(toArea(map.getBounds()));
@@ -304,11 +309,18 @@ export function MapView({
     });
   }, [destination, rows, active, coverage, hasOverlay, pickIds]);
 
-  // Bring the selected carpark into view, above anything floating over the bottom of the map.
+  // Bring the selected carpark into view, above anything floating over the bottom of the map: once when it is
+  // selected or the map appears, not at every refresh, so the user can look around.
   useEffect(() => {
     const map = mapRef.current;
     const row = rows.find((r) => r.id === selectedId);
-    if (!map || !row || !active) return;
+    if (!map || !row || !active) {
+      shownPin.current = null;
+      return;
+    }
+    const pin = `${row.id} ${hasOverlay}`;
+    if (shownPin.current === pin) return;
+    shownPin.current = pin;
     const size = map.getSize();
     const height = visibleHeight(map, bottomRef.current, hasOverlay);
     const point = map.latLngToContainerPoint([row.lat, row.lng]);
@@ -318,11 +330,16 @@ export function MapView({
       point.x > EDGE_PX && point.x < size.x - EDGE_PX && point.y > marginY && point.y < height - marginY;
     if (inView) return;
     movingItself.current = true;
-    map.panBy([point.x - size.x / 2, point.y - height / 2]);
+    const offset = L.point(point.x - size.x / 2, point.y - height / 2);
+    map.panBy(offset);
+    // Stopping an earlier move ends that one first, which clears the flag. Leaflet jumps instead of gliding
+    // when the pin is more than a screen away, and that move has already ended here.
+    movingItself.current = size.contains(offset);
   }, [selectedId, rows, active, hasOverlay]);
 
   // With no results yet (first launch), nothing is covered, so any view can be searched.
-  const showAreaButton = active && view !== null && (coverage === null || !coversView(coverage, view));
+  const showAreaButton =
+    active && view !== null && (coverage === null || (movedByUser && !coversView(coverage, view)));
   const areaSearchable = view !== null && canSearchArea(view);
 
   return (

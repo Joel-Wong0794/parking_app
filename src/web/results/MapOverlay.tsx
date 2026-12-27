@@ -17,6 +17,8 @@ export const PICK_COUNT = 3;
 type Props = {
   results: ReturnType<typeof useCarparkResults>;
   selectedId: string | null;
+  /** The user picked it, so it shows even when there is nothing to suggest. */
+  isChosen: boolean;
   hours: number;
   sort: SortKey;
   origin: LatLng | null;
@@ -35,7 +37,7 @@ const noHover = () => undefined;
  * alone: a message, the strip of picks, another carpark's single card, or nothing after a tap on the map.
  * `controls` go in the row of map buttons above it.
  */
-export function mapOverlay({ results, selectedId, onSelect, notices, message, ...view }: Props): {
+export function mapOverlay({ results, selectedId, isChosen, onSelect, notices, message, ...view }: Props): {
   overlay: ReactNode;
   controls: ReactNode;
 } {
@@ -58,12 +60,15 @@ export function mapOverlay({ results, selectedId, onSelect, notices, message, ..
     };
   }
   if (!ranked) return { overlay: withNotices(null), controls: null };
-  if (message)
-    return { overlay: withNotices(<div className={styles.message}>{message}</div>), controls: null };
 
   const all = [...ranked.main, ...ranked.unavailable];
+  const chosen = isChosen ? all.find((row) => row.id === selectedId) : undefined;
+  if (message && !chosen) {
+    return { overlay: withNotices(<div className={styles.message}>{message}</div>), controls: null };
+  }
   const picks = ranked.main.slice(0, PICK_COUNT);
-  const position = picks.findIndex((row) => row.id === selectedId);
+  // With nothing to suggest there is no strip, only the carpark the user picked.
+  const position = message ? -1 : picks.findIndex((row) => row.id === selectedId);
   const other = position === -1 ? all.find((row) => row.id === selectedId) : undefined;
 
   if (position === -1) {
@@ -87,7 +92,7 @@ export function mapOverlay({ results, selectedId, onSelect, notices, message, ..
           </div>
         ),
       ),
-      controls: (
+      controls: !message && (
         <button type="button" className={`btn ${styles.showPicks}`} onClick={() => onSelect(picks[0]!.id)}>
           Show picks
         </button>

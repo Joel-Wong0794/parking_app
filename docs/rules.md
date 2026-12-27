@@ -164,10 +164,12 @@ Code: `src/web/results/held-order.ts`, `useHeldOrder.ts` · Test: `held-order.te
 - Results are ranked at once, without waiting for trends. The order is held when the trends arrive or fail,
   after 3 seconds (`HOLD_AFTER_MS`), or as soon as the user taps, scrolls or types in the results.
 - While held, counts and statuses keep updating, but no card moves, even when a carpark becomes full.
-  Carparks that were not there before go after the held ones.
-- When a fresh ranking would start with another carpark, "Picks changed · Update" appears. Nothing moves
+  Carparks that were not there before go after the held ones. Nothing is held while no carpark can be used.
+- When a fresh ranking would start with another carpark that can be used, "Picks changed · Update" appears. Nothing moves
   until it is tapped.
 - A new search, map area, radius, parking time, start, sort or filter, and the Refresh button, rank again.
+  Refresh keeps a carpark the user chose; the others select the first pick.
+- When a later trends request fails, the previous slot's counts are used for one more slot (10 minutes).
 
 ## Distance
 

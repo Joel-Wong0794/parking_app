@@ -53,6 +53,18 @@ describe('describePick', () => {
       [row(9, 120), row(7, 120)],
       'S$1.80 more than the cheapest, but 6 min closer.',
     ],
+    [
+      'a nearer carpark has space but no known price',
+      row(5, 120),
+      [row(1, null)],
+      'Cheapest known price with space, 4 min further than the nearest.',
+    ],
+    [
+      'nearest, and another has no known price',
+      row(1, 120),
+      [row(5, null)],
+      'Nearest with space, at the cheapest known price.',
+    ],
   ])('%s', (_, pick, others, text) => {
     expect(describePick(pick, [pick, ...others], true)).toBe(text);
   });
@@ -95,6 +107,13 @@ describe('describeBackup', () => {
       'Season parking only',
     ],
   ])('case %#', (backup, first, text) => {
-    expect(describeBackup(backup, first)).toBe(text);
+    expect(describeBackup(backup, first, true)).toBe(text);
+  });
+
+  it('says when a backup is running out, unless the visit is later', () => {
+    expect(describeBackup(row(2, 120, runningOut), row(3, 120), true)).toBe(
+      'Running out. Same price, 1 min closer.',
+    );
+    expect(describeBackup(row(2, 120, runningOut), row(3, 120), false)).toBe('Same price, 1 min closer.');
   });
 });

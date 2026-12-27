@@ -13,7 +13,9 @@ type Props = {
 /** Previous and next, so swiping is never the only way through the strip. */
 export function PickArrows({ position, count, onMove, describe }: Props) {
   const [announcement, setAnnouncement] = useState('');
+  // At the ends an arrow is aria-disabled, not disabled, which would drop keyboard focus.
   const move = (to: number) => {
+    if (to < 0 || to >= count) return;
     onMove(to);
     setAnnouncement(describe(to));
   };
@@ -23,7 +25,7 @@ export function PickArrows({ position, count, onMove, describe }: Props) {
         type="button"
         className="btn btn-icon"
         aria-label="Previous carpark"
-        disabled={position === 0}
+        aria-disabled={position === 0}
         onClick={() => move(position - 1)}
       >
         <ChevronIcon direction="left" />
@@ -33,7 +35,7 @@ export function PickArrows({ position, count, onMove, describe }: Props) {
         type="button"
         className="btn btn-icon"
         aria-label="Next carpark"
-        disabled={position === count - 1}
+        aria-disabled={position === count - 1}
         onClick={() => move(position + 1)}
       >
         <ChevronIcon direction="right" />

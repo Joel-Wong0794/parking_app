@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { mockCarparks, PLACE, PLACE_URL, type MockCarpark } from './carpark-mocks';
+import { mockCarparks, NOW, PLACE, PLACE_URL, type MockCarpark } from './carpark-mocks';
 
 const at = (dLat: number, dLng: number) => ({ lat: PLACE.lat + dLat, lng: PLACE.lng + dLng });
 
@@ -71,6 +71,24 @@ test('opening Waze once makes it the main button after a reload', async ({ page 
   await expect(card.getByRole('link', { name: 'Navigate with Waze' })).toHaveAttribute('href', /waze\.com/);
   await card.getByRole('button', { name: 'Details' }).click();
   await expect(card.getByRole('link', { name: 'Open in Google Maps' })).toBeVisible();
+});
+
+test('each link opens the app it names, also when it was not the main one', async ({ page }) => {
+  await page.context().route(/waze\.com|google\.com/, (route) => route.fulfill({ body: 'app' }));
+  await mockCarparks(page, { carparks: [SPACE] });
+  await page.goto(PLACE_URL);
+  await openList(page);
+  const card = page.getByRole('article').first();
+  await card.getByRole('button', { name: 'Details' }).click();
+  for (const [link, host] of [
+    ['Navigate with Google Maps', /google\.com/],
+    ['Open in Waze', /waze\.com/],
+    ['Open in Google Maps', /google\.com/],
+  ] as const) {
+    const popup = page.context().waitForEvent('page');
+    await card.getByRole('link', { name: link }).click();
+    await expect(await popup).toHaveURL(host);
+  }
 });
 
 test.describe('the strip over the map', () => {
@@ -204,6 +222,123 @@ test.describe('the strip over the map', () => {
     await open(page, { carparks: [...USUAL, ...crowd] });
     await expect(page.locator('.pw-cluster').first()).toBeAttached();
     for (const name of ['Space Road', 'Next Road', 'Test Mall']) await expect(pin(page, name)).toHaveCount(1);
+  });
+
+  const mapBox = (page: Page) => page.getByRole('region', { name: 'Map of nearby carparks' });
+  const areaButton = (page: Page) => page.getByRole('button', { name: 'Show carparks in this area' });
+  /** Leaflet times its movement by the clock, which the mocks hold still: move it on to finish one. */
+  const finishMoving = async (page: Page, seconds: number) => {
+    await page.waitForTimeout(100);
+    await page.clock.setFixedTime(new Date(NOW).getTime() + seconds * 1000);
+    await page.waitForTimeout(100);
+  };
+  /** Moves the map as the user does, with the keyboard, until the carparks are far off screen. */
+  const lookElsewhere = async (page: Page) => {
+    await mapBox(page).focus();
+    for (let press = 1; press <= 4; press++) {
+      await page.keyboard.press('Shift+ArrowRight');
+      await finishMoving(page, press);
+    }
+    await expect(areaButton(page)).toBeVisible();
+  };
+  const pinX = async (page: Page, name: string) => (await pin(page, name).boundingBox())!.x;
+
+  test('a refresh does not move a map the user has moved', async ({ page }) => {
+    let carparks = USUAL;
+    await open(page, { carparks: () => carparks });
+    await expectCurrent(page, 'Space Road', '1 of 3');
+    await lookElsewhere(page);
+    const before = await pinX(page, 'Space Road');
+    carparks = USUAL.map((c) => (c === SPACE ? { ...c, available: 131 } : c));
+    await backgroundRefresh(page);
+    await expect(card(page, 'Space Road')).toContainText('131');
+    await finishMoving(page, 10);
+    expect(await pinX(page, 'Space Road')).toBeCloseTo(before, 0);
+  });
+
+  test('the area button goes away when the map moves back to a pick', async ({ page }) => {
+    await open(page, { carparks: USUAL });
+    await expectCurrent(page, 'Space Road', '1 of 3');
+    await lookElsewhere(page);
+    await next(page).click();
+    await finishMoving(page, 10);
+    await expect(pin(page, 'Next Road')).toBeInViewport();
+    await expect(areaButton(page)).toHaveCount(0);
+  });
+
+  test('a failed later trends request does not promote a carpark that was running out', async ({ page }) => {
+    let trends: 'ok' | 'fail' = 'ok';
+    await open(page, { carparks: [RUNNING_OUT, SPACE], trends: () => trends });
+    await expect(card(page, 'Space Road')).toContainText('Top pick');
+    await expect(card(page, 'Busy Road')).toContainText('Running out.');
+    await expectCurrent(page, 'Space Road', '1 of 2');
+
+    trends = 'fail';
+    await page.clock.setFixedTime('2026-12-09T10:10:00+08:00');
+    const failed = page.waitForResponse((r) => r.url().includes('/api/trends') && r.status() === 502);
+    await backgroundRefresh(page);
+    await failed;
+    await page.waitForResponse((r) => r.url().includes('/api/trends') && r.status() === 502); // Its retry.
+    await page.waitForTimeout(300);
+    await expect(card(page, 'Space Road')).toContainText('Top pick');
+    await expect(update(page)).toHaveCount(0);
+  });
+
+  test('selects a pick when space appears after every carpark was full', async ({ page }) => {
+    let carparks = [FULL];
+    await open(page, { carparks: () => carparks });
+    await expect(map(page).getByText('Every carpark within 1 km is full right now.')).toBeVisible();
+    carparks = [{ ...FULL, available: 90 }, SPACE];
+    await backgroundRefresh(page);
+    await expectCurrent(page, 'Full Road', '1 of 2');
+  });
+
+  test('a pin still opens its card while no carpark has space', async ({ page }) => {
+    await open(page, { carparks: [FULL] });
+    const message = map(page).getByText('Every carpark within 1 km is full right now.');
+    await expect(message).toBeVisible();
+    await tapPin(page, 'Full Road');
+    await expect(single(page).getByRole('heading', { name: 'Full Road' })).toBeVisible();
+    await single(page).getByRole('button', { name: 'Close' }).click();
+    await expect(message).toBeVisible();
+  });
+
+  test('Refresh keeps the carpark the user chose', async ({ page }) => {
+    let carparks = USUAL;
+    await open(page, { carparks: () => carparks });
+    await expectCurrent(page, 'Space Road', '1 of 3');
+    await tapPin(page, 'Few Road');
+    await expect(single(page)).toContainText('Few Road');
+    carparks = USUAL.map((c) => (c === FEW ? { ...c, available: 4 } : c));
+    await page.getByRole('button', { name: 'Refresh availability' }).click();
+    await expect(single(page)).toContainText('4lots free');
+
+    // A chosen card in the strip follows its carpark to its new place.
+    await showPicks(page).click();
+    await next(page).click();
+    await expectCurrent(page, 'Next Road', '2 of 3');
+    carparks = USUAL.map((c) => (c === SPACE ? { ...c, available: 0 } : c));
+    await page.getByRole('button', { name: 'Refresh availability' }).click();
+    await expectCurrent(page, 'Next Road', '1 of 3');
+  });
+
+  test('opens on the strip even when the first three are full in another sort', async ({ page }) => {
+    const fulls = [1, 2, 3].map((n) => ({ ...FULL, id: `F${n}`, name: `FULL ${n}`, distanceM: 200 + n }));
+    await mockCarparks(page, { carparks: [...fulls, NEXT] });
+    await page.goto(`${PLACE_URL}&sort=closest&full=show`);
+    await expectCurrent(page, 'Full 1', '1 of 3');
+    await expect(card(page, 'Full 1')).toContainText('Full right now.');
+  });
+
+  test('keyboard focus stays on the arrows at the ends of the strip', async ({ page }) => {
+    await open(page, { carparks: [SPACE, NEXT] });
+    await expectCurrent(page, 'Space Road', '1 of 2');
+    await next(page).focus();
+    await page.keyboard.press('Enter');
+    await expectCurrent(page, 'Next Road', '2 of 2');
+    await expect(next(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expectCurrent(page, 'Next Road', '2 of 2');
   });
 
   test('one carpark shows one card and no arrows', async ({ page }) => {

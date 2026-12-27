@@ -41,9 +41,9 @@ export function pickReason(
   all: readonly Rankable[],
   { index, sort, checkSpace, picksChanged, atDestination, pinnedMoved }: PickContext,
 ): string | null {
-  if (index > 0) return describeBackup(row, first);
+  if (index > 0) return describeBackup(row, first, checkSpace);
   if (picksChanged) return null;
-  if (!isUsable(row)) return describeBackup(row, row);
+  if (!isUsable(row)) return describeBackup(row, row, checkSpace);
   // The other sorts say why in their label, such as "Closest".
   if (sort !== 'best-value' || (atDestination && pinnedMoved)) return null;
   return describePick(row, all, checkSpace);

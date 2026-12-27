@@ -5,7 +5,7 @@ import { findDestinationCarpark } from '../../shared/domain/destination-carpark'
 import { distanceMeters, roundCoord } from '../../shared/domain/geo';
 import { estimateMallCost } from '../../shared/domain/mall-rates';
 import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/pricing';
-import { rankCarparks, type Rankable } from '../../shared/domain/ranking';
+import { isUsable, rankCarparks, type Rankable } from '../../shared/domain/ranking';
 import { fromSgLocalInput } from '../../shared/domain/sg-time';
 import { getStatus } from '../../shared/domain/status';
 import { TARIFFS } from '../../shared/domain/tariffs';
@@ -115,8 +115,10 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
   ]);
   const { ranked, held, changed, hold, release } = useHeldOrder(fresh, {
     key: orderKey,
-    ready: query.data !== undefined,
+    // With nothing to pick there is nothing to hold: the first carpark with space ranks as usual.
+    ready: query.data !== undefined && (fresh?.main.some(isUsable) ?? false),
     trendsSettled,
+    isPick: isUsable,
   });
 
   const { refetch } = query;
