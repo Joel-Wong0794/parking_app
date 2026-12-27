@@ -180,11 +180,11 @@ test('the map uses OneMap tiles only, and a pin shows its card over the map', as
 test('clicking a list card selects its carpark on the map', async ({ page }) => {
   await page.goto(AMK_HUB);
   await openList(page);
-  // The second card: the first is the searched place's own carpark, already selected.
-  const card = page.getByRole('region', { name: 'Results' }).locator('article').nth(1);
-  const name = await card.locator('h3').evaluate((h) => h.lastChild!.textContent!);
+  // Outside the first three, whose cards are in the strip over the map.
+  const card = page.getByRole('region', { name: 'Results' }).locator('article').nth(3);
   await card.getByText('approx. walk').click();
   await expect(card).toHaveAttribute('data-selected', 'true');
+  const name = await card.locator('h3').evaluate((h) => h.lastChild!.textContent!);
   // A click on the card's own buttons does not select it.
   const other = page.getByRole('region', { name: 'Results' }).locator('article').nth(2);
   await other.getByRole('button', { name: 'Details' }).click();
@@ -202,15 +202,18 @@ test('searching a place keeps its own carpark in the first three and selects the
   await page.goto('/?start=2030-03-05T14:00');
   await page.getByRole('combobox').fill('toa payoh');
   await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
-  // On the map, the first pick is selected, so its card floats over the map.
-  const floating = page.getByRole('region', { name: 'Selected carpark' });
-  await expect(floating).toBeVisible();
-  // Closing the card and picking the same place again selects the first pick again.
-  await floating.getByRole('button', { name: 'Close' }).click();
-  await expect(floating).toHaveCount(0);
+  // On the map, its carpark is one of the suggested three, and the strip starts at the first.
+  const strip = page.getByRole('region', { name: 'Suggested carparks' });
+  await expect(strip.getByRole('article').filter({ hasText: 'At your destination' })).toContainText(
+    '190 Toa Payoh Central',
+  );
+  await expect(page.getByText('1 of 3')).toBeVisible();
+  // Picking the same place again is a new search: it starts at the first pick again.
+  await page.getByRole('button', { name: 'Next carpark' }).click();
+  await expect(page.getByText('2 of 3')).toBeVisible();
   await page.getByRole('combobox').fill('toa payoh');
   await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
-  await expect(floating).toBeVisible();
+  await expect(page.getByText('1 of 3')).toBeVisible();
 
   await openList(page);
   // Blk 190 Toa Payoh Central MSCP is about 70 m from the hub. It is always among the first three.

@@ -25,7 +25,7 @@
   color: var(--text-muted);
 }
 
-/* Recentre button and, on phones, the selected carpark's card, stacked over the bottom of the map.
+/* Map buttons and, on phones, the suggested carparks, stacked over the bottom of the map.
    Clicks pass through the empty space to the map. */
 .bottom {
   position: absolute;
@@ -40,7 +40,15 @@
   pointer-events: none;
 }
 
-.bottom > * {
+.controls {
+  display: flex;
+  align-items: center;
+  /* On the right: on the smallest phones the row reaches the zoom buttons on the left. */
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.controls > * {
   pointer-events: auto;
 }
 

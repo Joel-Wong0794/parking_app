@@ -12,8 +12,10 @@ import { DurationPicker } from './filters/DurationPicker';
 import { Filters } from './filters/Filters';
 import { ListIcon, MapIcon, RefreshIcon } from './icons';
 import { MapView, type MapApi } from './map/MapView';
-import { ResultCard } from './results/ResultCard';
+import { mapOverlay, PICK_COUNT } from './results/MapOverlay';
 import { ResultList, ResultSkeletons } from './results/ResultList';
+import { resultsProblem } from './results/results-problem';
+import { DataNotices, ResultsMessage, WIDEST_RADIUS } from './results/ResultsMessage';
 import { useAnnouncement } from './results/useAnnouncement';
 import { useCarparkResults } from './results/useCarparkResults';
 import { QUICK_PICKS } from './search/quick-picks';
@@ -139,25 +141,58 @@ export function App() {
     () => (results.ranked ? [...results.ranked.main, ...results.ranked.unavailable] : []),
     [results.ranked],
   );
-  const selectedRow = mapRows.find((row) => row.id === selectedId) ?? null;
-  const mapCard = isPhone && view === 'map' && selectedRow && (
-    <div className={styles.mapCard} role="region" aria-label="Selected carpark">
-      <ResultCard
-        key={selectedRow.id}
-        row={selectedRow}
-        rank={null}
-        atDestination={selectedRow.id === results.ranked?.pinnedId}
-        history={results.trends?.[selectedRow.id] ?? null}
-        showPrice
-        hours={state.hours}
-        origin={origin}
-        selected={false}
-        onHover={setHoveredId}
-        onClose={clearSelection}
-      />
-    </div>
+  const pickIds = useMemo(
+    () => new Set(results.ranked?.main.slice(0, PICK_COUNT).map((row) => row.id)),
+    [results.ranked],
   );
   const fetchedAt = results.availability ? new Date(results.availability.fetchedAt) : null;
+
+  // Shown in the list and, on phones, over the map.
+  const refresh = () => void results.refresh();
+  const within = area ? 'in this map area' : `within ${formatRadius(state.radius)}`;
+  const problem = results.ranked && resultsProblem(results.ranked);
+  const message = problem && (
+    <ResultsMessage
+      problem={problem}
+      within={within}
+      filteredOut={results.ranked!.filteredOut}
+      freeOnly={state.freeOnly}
+      nightOnly={state.nightOnly}
+      onClearFilters={() => update({ freeOnly: false, nightOnly: false })}
+      onWiden={!area && state.radius < WIDEST_RADIUS ? () => update({ radius: WIDEST_RADIUS }) : undefined}
+    />
+  );
+  const dataNotices = (
+    <DataNotices
+      error={results.error !== null}
+      delayedSince={results.availability?.stale ? fetchedAt : null}
+      olderQuery={results.showingOlderQuery}
+      onRetry={refresh}
+    />
+  );
+  const picksChangedButton = results.picksChanged && (
+    <button type="button" className={`btn ${styles.picksChanged}`} onClick={updatePicks}>
+      Picks changed · Update
+    </button>
+  );
+  const phoneMap =
+    isPhone && view === 'map' && destination
+      ? mapOverlay({
+          results,
+          selectedId,
+          hours: state.hours,
+          sort: state.sort,
+          origin,
+          onSelect: selectCarpark,
+          message,
+          notices: (
+            <>
+              {dataNotices}
+              {picksChangedButton}
+            </>
+          ),
+        })
+      : null;
 
   return (
     <div className={styles.app} data-view={view}>
@@ -170,7 +205,7 @@ export function App() {
               type="button"
               className="btn btn-icon"
               aria-label="Refresh availability"
-              onClick={() => void results.refresh()}
+              onClick={refresh}
             >
               <RefreshIcon />
             </button>
@@ -214,19 +249,7 @@ export function App() {
             onKeyDown={holdOrder}
           >
             {/* eslint-enable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
-            {results.availability?.stale && fetchedAt && (
-              <p className={styles.banner} data-tone="warn" role="status">
-                Live data is delayed. Showing figures from {formatSgWhen(fetchedAt, new Date())}.
-              </p>
-            )}
-            {results.error && (
-              <div className={styles.banner} data-tone="error" role="alert">
-                <p>Can't load availability. Try again.</p>
-                <button type="button" className="btn" onClick={() => void results.refresh()}>
-                  Retry
-                </button>
-              </div>
-            )}
+            {dataNotices}
 
             {!destination && (
               <div className={styles.intro}>
@@ -253,11 +276,6 @@ export function App() {
 
             {destination && results.ranked && (
               <>
-                {results.showingOlderQuery && (
-                  <p className={styles.notice}>
-                    Showing the last successful results. They may not match your latest search or filters.
-                  </p>
-                )}
                 {area && (
                   <div className={styles.notice}>
                     <p>
@@ -269,21 +287,13 @@ export function App() {
                     </button>
                   </div>
                 )}
-                {results.picksChanged && (
-                  <button type="button" className={`btn ${styles.picksChanged}`} onClick={updatePicks}>
-                    Picks changed · Update
-                  </button>
-                )}
+                {picksChangedButton}
                 <ResultList
                   main={results.ranked.main}
                   trends={results.trends}
                   unavailable={results.ranked.unavailable}
-                  filteredOut={results.ranked.filteredOut}
-                  freeOnly={state.freeOnly}
-                  nightOnly={state.nightOnly}
-                  onClearFilters={() => update({ freeOnly: false, nightOnly: false })}
-                  radius={state.radius}
-                  inMapArea={area !== null}
+                  message={message}
+                  within={within}
                   hours={state.hours}
                   sort={state.sort}
                   origin={origin}
@@ -291,7 +301,6 @@ export function App() {
                   pinnedId={results.ranked.pinnedId}
                   pinnedMoved={results.ranked.pinnedMoved}
                   dimmed={results.isRefreshing}
-                  onWiden={() => update({ radius: 2000 })}
                   onHover={setHoveredId}
                   onShowOnMap={showOnMap}
                   onSelect={selectCarpark}
@@ -314,7 +323,9 @@ export function App() {
             onSelect={selectCarpark}
             onSearchArea={searchArea}
             onLocate={canLocate ? locateMe : undefined}
-            overlay={mapCard || undefined}
+            pickIds={pickIds}
+            overlay={phoneMap?.overlay}
+            overlayControls={phoneMap?.controls}
             onMapClick={isPhone ? clearSelection : undefined}
           />
         </section>
