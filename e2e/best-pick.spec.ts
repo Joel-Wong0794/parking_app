@@ -53,3 +53,21 @@ test.describe('the order of the list', () => {
     await expect(page.getByRole('article')).toHaveCount(2);
   });
 });
+
+test('opening Waze once makes it the main button after a reload', async ({ page }) => {
+  await page.context().route(/waze\.com|google\.com/, (route) => route.abort());
+  await mockCarparks(page, { carparks: [SPACE] });
+  await page.goto(PLACE_URL);
+  await openList(page);
+  const card = page.getByRole('article').first();
+  await expect(card.getByRole('link', { name: 'Navigate with Google Maps' })).toBeVisible();
+  await card.getByRole('button', { name: 'Details' }).click();
+  await card.getByRole('link', { name: 'Open in Waze' }).click();
+  await expect(card.getByRole('link', { name: 'Navigate with Waze' })).toBeVisible();
+
+  await page.reload();
+  await openList(page);
+  await expect(card.getByRole('link', { name: 'Navigate with Waze' })).toHaveAttribute('href', /waze\.com/);
+  await card.getByRole('button', { name: 'Details' }).click();
+  await expect(card.getByRole('link', { name: 'Open in Google Maps' })).toBeVisible();
+});

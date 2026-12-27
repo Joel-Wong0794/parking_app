@@ -54,7 +54,7 @@ test('a quick pick shows ranked carparks with price, lots, status and walk', asy
   await expect(first).toContainText(/lots free \/ \d+/);
   await expect(first).toContainText('approx. walk');
   await expect(first).toContainText(/Plenty|Limited|Almost full/);
-  await expect(first.getByRole('link', { name: 'Directions' })).toHaveAttribute(
+  await expect(first.getByRole('link', { name: 'Navigate with Google Maps' })).toHaveAttribute(
     'href',
     /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=1\.\d+,103\.\d+$/,
   );
@@ -162,7 +162,7 @@ test('the map uses OneMap tiles only, and a pin shows its card over the map', as
   await pin.click();
   const floating = page.getByRole('region', { name: 'Selected carpark' });
   await expect(floating.getByRole('heading', { name })).toBeVisible();
-  await expect(floating.getByRole('link', { name: 'Directions' })).toBeVisible();
+  await expect(floating.getByRole('link', { name: 'Navigate with Google Maps' })).toBeVisible();
   // It stays on the map; the list has the same carpark selected.
   await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute(
     'aria-pressed',
