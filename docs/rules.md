@@ -43,7 +43,8 @@ Code: `src/shared/domain/lot-trend.ts`, `src/server/trends.ts` · Test: `lot-tre
 - The change is net: cars arriving and leaving in between cancel out.
 - No count from 30 minutes ago, or a count over 60 minutes old, means no trend. Details show a small
   line of the counts and "<then> → <now> lots free".
-- Trends never change the order of the list.
+- Trends feed "running out" in Best value (see Ranking). They load after the list, so the order may change
+  once when they arrive, and is then held (see "Holding the order").
 
 ## Parsing data.gov.sg availability
 
@@ -155,6 +156,18 @@ Code: `src/shared/domain/ranking.ts` · Test: `ranking.test.ts`
 - Closest: distance, then cost. Most space: lots free, then distance.
 - "Free parking only" and "Night parking" remove non-matching carparks entirely. When that leaves no
   carparks, the empty state names the filter and offers to show the carparks it removed.
+
+## Holding the order
+
+Code: `src/web/results/held-order.ts`, `useHeldOrder.ts` · Test: `held-order.test.ts`, `e2e/best-pick.spec.ts`
+
+- Results are ranked at once, without waiting for trends. The order is held when the trends arrive or fail,
+  after 3 seconds (`HOLD_AFTER_MS`), or as soon as the user taps, scrolls or types in the results.
+- While held, counts and statuses keep updating, but no card moves, even when a carpark becomes full.
+  Carparks that were not there before go after the held ones.
+- When a fresh ranking would start with another carpark, "Picks changed · Update" appears. Nothing moves
+  until it is tapped.
+- A new search, map area, radius, parking time, start, sort or filter, and the Refresh button, rank again.
 
 ## Distance
 

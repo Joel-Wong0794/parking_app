@@ -168,6 +168,12 @@
   background: var(--banner-error-bg);
 }
 
+.picksChanged {
+  margin-bottom: var(--space-3);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .notice {
   margin-bottom: var(--space-3);
   font-size: var(--text-sm);

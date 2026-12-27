@@ -112,6 +112,8 @@ export function MapView({
   const mapClickRef = useRef(onMapClick);
   mapClickRef.current = onMapClick;
   const hasOverlay = Boolean(overlay);
+  /** True while the map moves itself to show the selected pin, which is not the user looking elsewhere. */
+  const movingItself = useRef(false);
   const [zoom, setZoom] = useState(12);
   const [view, setView] = useState<MapArea | null>(null);
 
@@ -139,7 +141,10 @@ export function MapView({
     placesRef.current = L.layerGroup().addTo(map);
     map.on('click', () => mapClickRef.current?.());
     map.on('zoomend', () => setZoom(map.getZoom()));
-    map.on('moveend', () => setView(toArea(map.getBounds())));
+    map.on('moveend', () => {
+      if (movingItself.current) movingItself.current = false;
+      else setView(toArea(map.getBounds()));
+    });
     // The first view is set before these listeners exist; phones now open on the map, so read it here.
     setView(toArea(map.getBounds()));
     mapRef.current = map;
@@ -276,7 +281,9 @@ export function MapView({
     const margin = 48;
     const inView =
       point.x > margin && point.x < size.x - margin && point.y > margin && point.y < visibleHeight - margin;
-    if (!inView) map.panBy([point.x - size.x / 2, point.y - visibleHeight / 2]);
+    if (inView) return;
+    movingItself.current = true;
+    map.panBy([point.x - size.x / 2, point.y - visibleHeight / 2]);
   }, [selectedId, rows, active, hasOverlay]);
 
   // With no results yet (first launch), nothing is covered, so any view can be searched.

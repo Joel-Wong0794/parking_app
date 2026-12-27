@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Place } from '../shared/api-schemas';
 import { roundCoord } from '../shared/domain/geo';
+import { isUsable } from '../shared/domain/ranking';
 import { formatSgWhen } from '../shared/domain/sg-time';
 import { fetchAddressLabel } from './api';
 import { formatRadius } from './format';
@@ -46,10 +47,9 @@ export function App() {
   const isPhone = useMediaQuery('(max-width: 767px)');
   const mapVisible = !isPhone || view === 'map';
   const mapApi = useRef<MapApi | null>(null);
-  // The place whose own carpark was last selected automatically (see the effect below).
-  const autoSelectedFor = useRef<string | null>(null);
   const { supported: canLocate, locating, error: locationError, locate, clearError } = useGeolocation();
   const results = useCarparkResults(state, area);
+  const { holdOrder, updatePicks } = results;
   const announcement = useAnnouncement(results.dataUpdatedAt);
 
   const coverage = useMemo<Coverage | null>(
@@ -59,7 +59,6 @@ export function App() {
 
   const searchArea = useCallback(
     (next: MapArea) => {
-      setSelectedId(null);
       // Before any search there is no destination: the area's centre becomes one, so the list, walking
       // distances and the URL work as they do after a search.
       const center = areaCenter(next);
@@ -78,19 +77,18 @@ export function App() {
   const selectPlace = useCallback(
     (place: Place) => {
       clearError();
-      setSelectedId(null);
-      // Picking a place again selects its carpark again, even if the user closed its card.
-      autoSelectedFor.current = null;
       update({ destination: { lat: place.lat, lng: place.lng, label: place.label, source: 'search' } });
+      // Picking the same place again is a new search too: rank again, from the first pick.
+      updatePicks();
     },
-    [clearError, update],
+    [clearError, update, updatePicks],
   );
 
   const locateMe = useCallback(async () => {
     const fix = await locate();
     if (!fix) return;
     setOrigin(fix);
-    setSelectedId(null);
+    updatePicks();
     const point = { lat: roundCoord(fix.lat), lng: roundCoord(fix.lng) };
     const here: Destination = { ...point, label: 'Current location', source: 'location' };
     update({ destination: here });
@@ -109,28 +107,33 @@ export function App() {
     } catch {
       // Keep the "Current location" label.
     }
-  }, [locate, update, mapVisible, state.radius]);
+  }, [locate, update, updatePicks, mapVisible, state.radius]);
 
   // Tapping a pin or clicking a list card selects the carpark in both. On phones neither switches the
   // view: a pin's card floats over the map, and "Show on map" is the way from the list to the map.
-  const selectCarpark = useCallback((id: string) => setSelectedId(id), []);
-  const clearSelection = useCallback(() => setSelectedId(null), []);
+  const selectCarpark = useCallback(
+    (id: string | null) => {
+      holdOrder();
+      setSelectedId(id);
+    },
+    [holdOrder],
+  );
+  const clearSelection = useCallback(() => selectCarpark(null), [selectCarpark]);
 
-  const showOnMap = useCallback((id: string) => {
-    setSelectedId(id);
-    setView('map');
-  }, []);
+  const showOnMap = useCallback(
+    (id: string) => {
+      selectCarpark(id);
+      setView('map');
+    },
+    [selectCarpark],
+  );
 
-  // Select the searched place's own carpark once, when its results first arrive. Later refreshes and the
-  // user's own choices are left alone.
-  const pinnedId = results.ranked?.pinnedId ?? null;
+  // Until the order is held, the first carpark that can be used is the selected one. A new search, filter or
+  // sort, and "Update", rank again and so select again. The user's own choice holds the order, so it stays.
+  const firstPickId = results.ranked?.main.find(isUsable)?.id ?? null;
   useEffect(() => {
-    if (!destination || !pinnedId) return;
-    const key = `${destination.lat},${destination.lng},${destination.label}`;
-    if (autoSelectedFor.current === key) return;
-    autoSelectedFor.current = key;
-    setSelectedId(pinnedId);
-  }, [destination, pinnedId]);
+    if (!results.held && firstPickId) setSelectedId(firstPickId);
+  }, [results.held, results.orderKey, firstPickId]);
 
   const mapRows = useMemo(
     () => (results.ranked ? [...results.ranked.main, ...results.ranked.unavailable] : []),
@@ -167,7 +170,7 @@ export function App() {
               type="button"
               className="btn btn-icon"
               aria-label="Refresh availability"
-              onClick={() => results.refetch()}
+              onClick={() => void results.refresh()}
             >
               <RefreshIcon />
             </button>
@@ -199,8 +202,18 @@ export function App() {
           </div>
 
           {/* The results list is its own scroll area, so it must be reachable and scrollable by keyboard. */}
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-          <div className={styles.results} tabIndex={0} role="region" aria-label="Results">
+          {/* Any use of it holds the order. Not "scroll", which also fires when a card is scrolled into view. */}
+          {/* eslint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
+          <div
+            className={styles.results}
+            tabIndex={0}
+            role="region"
+            aria-label="Results"
+            onPointerDown={holdOrder}
+            onWheel={holdOrder}
+            onKeyDown={holdOrder}
+          >
+            {/* eslint-enable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
             {results.availability?.stale && fetchedAt && (
               <p className={styles.banner} data-tone="warn" role="status">
                 Live data is delayed. Showing figures from {formatSgWhen(fetchedAt, new Date())}.
@@ -209,7 +222,7 @@ export function App() {
             {results.error && (
               <div className={styles.banner} data-tone="error" role="alert">
                 <p>Can't load availability. Try again.</p>
-                <button type="button" className="btn" onClick={() => results.refetch()}>
+                <button type="button" className="btn" onClick={() => void results.refresh()}>
                   Retry
                 </button>
               </div>
@@ -255,6 +268,11 @@ export function App() {
                       Back to {formatRadius(state.radius)} around destination
                     </button>
                   </div>
+                )}
+                {results.picksChanged && (
+                  <button type="button" className={`btn ${styles.picksChanged}`} onClick={updatePicks}>
+                    Picks changed · Update
+                  </button>
                 )}
                 <ResultList
                   main={results.ranked.main}
