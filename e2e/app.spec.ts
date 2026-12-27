@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { mockCarparks, PLACE, PLACE_URL } from './carpark-mocks';
 
 // Runs against `npm run dev:fixture`: recorded availability and sample places, no accounts needed.
 // A fixed Monday 10:00 am start makes prices deterministic (standard rate S$0.60 per 30 minutes).
@@ -53,7 +54,7 @@ test('a quick pick shows ranked carparks with price, lots, status and walk', asy
   await expect(first).toContainText(/lots free \/ \d+/);
   await expect(first).toContainText('approx. walk');
   await expect(first).toContainText(/Plenty|Limited|Almost full/);
-  await expect(first.getByRole('link', { name: 'Directions' })).toHaveAttribute(
+  await expect(first.getByRole('link', { name: 'Navigate with Google Maps' })).toHaveAttribute(
     'href',
     /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=1\.\d+,103\.\d+$/,
   );
@@ -136,15 +137,32 @@ test('the map uses OneMap tiles only, and a pin shows its card over the map', as
       tileHosts.add(new URL(request.url()).host);
     }
   });
-  await page.goto(AMK_HUB);
+  const near = (n: number, name: string, dLat: number, dLng: number) => ({
+    id: `T${n}`,
+    name,
+    lat: PLACE.lat + dLat,
+    lng: PLACE.lng + dLng,
+    distanceM: 100 + n * 80,
+    available: 200,
+  });
+  await mockCarparks(page, {
+    carparks: [
+      near(1, 'FIRST ROAD', 0.001, 0.001),
+      near(2, 'SECOND ROAD', 0, 0.002),
+      near(3, 'THIRD ROAD', -0.001, 0),
+      near(4, 'FOURTH ROAD', 0.002, -0.001),
+    ],
+  });
+  await page.goto(PLACE_URL);
   await expect(page.getByRole('link', { name: 'OneMap' })).toBeVisible();
 
-  const pin = page.locator('.leaflet-marker-icon[title*="lots free"]').first();
-  const name = (await pin.getAttribute('title'))!.split(':')[0]!;
+  // Outside the first three, whose cards are the suggested picks.
+  const name = 'Fourth Road';
+  const pin = page.locator(`.leaflet-marker-icon[title^="${name}:"]`);
   await pin.click();
   const floating = page.getByRole('region', { name: 'Selected carpark' });
   await expect(floating.getByRole('heading', { name })).toBeVisible();
-  await expect(floating.getByRole('link', { name: 'Directions' })).toBeVisible();
+  await expect(floating.getByRole('link', { name: 'Navigate with Google Maps' })).toBeVisible();
   // It stays on the map; the list has the same carpark selected.
   await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -162,11 +180,11 @@ test('the map uses OneMap tiles only, and a pin shows its card over the map', as
 test('clicking a list card selects its carpark on the map', async ({ page }) => {
   await page.goto(AMK_HUB);
   await openList(page);
-  // The second card: the first is the searched place's own carpark, already selected.
-  const card = page.getByRole('region', { name: 'Results' }).locator('article').nth(1);
-  const name = await card.locator('h3').evaluate((h) => h.lastChild!.textContent!);
+  // Outside the first three, whose cards are in the strip over the map.
+  const card = page.getByRole('region', { name: 'Results' }).locator('article').nth(3);
   await card.getByText('approx. walk').click();
   await expect(card).toHaveAttribute('data-selected', 'true');
+  const name = await card.locator('h3').evaluate((h) => h.lastChild!.textContent!);
   // A click on the card's own buttons does not select it.
   const other = page.getByRole('region', { name: 'Results' }).locator('article').nth(2);
   await other.getByRole('button', { name: 'Details' }).click();
@@ -178,29 +196,36 @@ test('clicking a list card selects its carpark on the map', async ({ page }) => 
   await expect(page.locator(`.leaflet-marker-icon[title^="${name}:"] .pw-pin[data-selected]`)).toHaveCount(1);
 });
 
-test('searching a place puts its own carpark first and selected, then the rest by best value', async ({
+test('searching a place keeps its own carpark in the first three and selects the first pick', async ({
   page,
 }) => {
   await page.goto('/?start=2030-03-05T14:00');
   await page.getByRole('combobox').fill('toa payoh');
   await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
-  // On the map, the destination's own carpark is selected, so its card floats over the map.
-  const floating = page.getByRole('region', { name: 'Selected carpark' });
-  await expect(floating).toContainText('190 Toa Payoh Central');
-  // Closing the card and picking the same place again selects its carpark again.
-  await floating.getByRole('button', { name: 'Close' }).click();
+  // On the map, its carpark is one of the suggested three, and the strip starts at the first.
+  const strip = page.getByRole('region', { name: 'Suggested carparks' });
+  await expect(strip.getByRole('article').filter({ hasText: 'At your destination' })).toContainText(
+    '190 Toa Payoh Central',
+  );
+  await expect(page.getByText('1 of 3')).toBeVisible();
+  // Picking the same place again is a new search: it starts at the first pick again.
+  await page.getByRole('button', { name: 'Next carpark' }).click();
+  await expect(page.getByText('2 of 3')).toBeVisible();
   await page.getByRole('combobox').fill('toa payoh');
   await page.getByRole('option', { name: /Toa Payoh Hub/ }).click();
-  await expect(floating).toContainText('190 Toa Payoh Central');
+  await expect(page.getByText('1 of 3')).toBeVisible();
 
   await openList(page);
+  // Blk 190 Toa Payoh Central MSCP is about 70 m from the hub. It is always among the first three.
   const cards = page.getByRole('article');
-  // Blk 190 Toa Payoh Central MSCP is about 70 m from the hub.
-  await expect(cards.first()).toContainText('At your destination');
-  await expect(cards.first()).toContainText('190 Toa Payoh Central');
+  const own = cards.filter({ hasText: 'At your destination' });
+  await expect(own).toContainText('190 Toa Payoh Central');
+  const labelled = await cards.evaluateAll(
+    (all) => all.slice(0, 3).filter((card) => card.textContent!.includes('At your destination')).length,
+  );
+  expect(labelled).toBe(1);
+  await expect(cards.first()).toContainText('#1');
   await expect(cards.first()).toHaveAttribute('data-selected', 'true');
-  await expect(cards.first()).not.toContainText('#1');
-  await expect(cards.nth(1)).toContainText('#1');
 });
 
 test('before any search, zooming the map in offers to show carparks in that area', async ({ page }) => {

@@ -43,7 +43,8 @@ Code: `src/shared/domain/lot-trend.ts`, `src/server/trends.ts` · Test: `lot-tre
 - The change is net: cars arriving and leaving in between cancel out.
 - No count from 30 minutes ago, or a count over 60 minutes old, means no trend. Details show a small
   line of the counts and "<then> → <now> lots free".
-- Trends never change the order of the list.
+- Trends feed "running out" in Best value (see Ranking). They load after the list, so the order may change
+  once when they arrive, and is then held (see "Holding the order").
 
 ## Parsing data.gov.sg availability
 
@@ -130,15 +131,45 @@ Code: `src/shared/domain/ranking.ts` · Test: `ranking.test.ts`
 - Unavailable group: Unknown, not allowed, or Full while "Hide full" is on. Sorted by distance.
 - Searched place's own carpark (`src/shared/domain/destination-carpark.ts`): the nearest carpark whose
   name matches the place ("IMM Building", "Blk 285E Toh Guan Road"), else the nearest within 100 m. It
-  leads the list, labelled "At your destination" and selected, whatever its status and the filters; the
-  rest keep the chosen sort and ranks start after it. Not for "Current location" or a map area.
-- "Not listed" prices sort after every priced carpark in Best value and Cheapest. "Free parking only"
-  and "Night parking" remove them, since neither can be confirmed.
-- Best value: cost, then distance, then most lots free.
+  is always in the main list, labelled "At your destination", whatever its status and the filters. In
+  Best value it takes its ranked place, but never lower than third; when it had to be moved up, it shows
+  no rank. The other sorts put it first. Not for "Current location" or a map area.
+- Best value puts carparks in three groups, in this order (`spaceGroup`):
+
+  | Group          | What is in it                                               | Order inside the group                          |
+  | -------------- | ----------------------------------------------------------- | ----------------------------------------------- |
+  | Clear space    | Plenty or Limited, not running out, with an estimated price | Lowest total, then most lots free, then nearest |
+  | Price unknown  | The same, without an estimated price                        | Nearest                                         |
+  | Space in doubt | Almost full, running out, or full with "Hide full" off      | Most lots free, then nearest                    |
+
+- Total = estimated cost + 40 cents per minute of walking (`WALK_CENTS_PER_MINUTE`), from the unrounded
+  distance. S$3.00 at the destination therefore beats S$1.20 with a 6-minute walk. It is only for
+  sorting and is never shown.
+- Running out (`isRunningOut`): losing as many lots again as in the past 30 minutes would leave the
+  carpark Almost full or Full. No count from 30 minutes ago means not running out. This is separate from
+  the "filling fast" text: 350 to 300 of 500 lots is filling fast, but still leaves plenty of space.
+- A scheduled start skips the space test, since lots free now say little about a later visit: priced
+  carparks sort by total, then unpriced ones by distance.
+- "Not listed" prices sort after every priced carpark in Cheapest. "Free parking only" and "Night
+  parking" remove them, since neither can be confirmed.
 - Cheapest: cost, then most lots free, then distance.
 - Closest: distance, then cost. Most space: lots free, then distance.
 - "Free parking only" and "Night parking" remove non-matching carparks entirely. When that leaves no
   carparks, the empty state names the filter and offers to show the carparks it removed.
+
+## Holding the order
+
+Code: `src/web/results/held-order.ts`, `useHeldOrder.ts` · Test: `held-order.test.ts`, `e2e/best-pick.spec.ts`
+
+- Results are ranked at once, without waiting for trends. The order is held when the trends arrive or fail,
+  after 3 seconds (`HOLD_AFTER_MS`), or as soon as the user taps, scrolls or types in the results.
+- While held, counts and statuses keep updating, but no card moves, even when a carpark becomes full.
+  Carparks that were not there before go after the held ones. Nothing is held while no carpark can be used.
+- When a fresh ranking would start with another carpark that can be used, "Picks changed · Update" appears. Nothing moves
+  until it is tapped.
+- A new search, map area, radius, parking time, start, sort or filter, and the Refresh button, rank again.
+  Refresh keeps a carpark the user chose; the others select the first pick.
+- When a later trends request fails, the previous slot's counts are used for one more slot (10 minutes).
 
 ## Distance
 

@@ -52,6 +52,14 @@ export function CloseIcon({ size = 20 }: IconProps) {
   );
 }
 
+export function ChevronIcon({ direction, size = 20 }: IconProps & { direction: 'left' | 'right' }) {
+  return (
+    <svg {...svgProps(size)}>
+      <path d={direction === 'left' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+    </svg>
+  );
+}
+
 export function ListIcon({ size = 20 }: IconProps) {
   return (
     <svg {...svgProps(size)}>

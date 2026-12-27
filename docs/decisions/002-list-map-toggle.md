@@ -16,3 +16,7 @@ seeing both at once. Revisit only if user testing asks for it.
 over the lower half of the map instead of switching to the list. The card is fixed, not draggable: it
 is at most half the screen tall and scrolls inside itself when Details are open, so the scroll problems
 above don't come back. The List/Map bar stays.
+
+**Update 2026-12-28.** The map now opens with a strip of three suggested carparks in that place
+([009](009-best-pick-strip.md)). It moves sideways only, with the browser's own scroll snapping, and is
+still at most half the screen tall, so it is not a draggable sheet.

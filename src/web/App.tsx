@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Place } from '../shared/api-schemas';
 import { roundCoord } from '../shared/domain/geo';
+import { isUsable } from '../shared/domain/ranking';
 import { formatSgWhen } from '../shared/domain/sg-time';
 import { fetchAddressLabel } from './api';
 import { formatRadius } from './format';
@@ -11,8 +12,10 @@ import { DurationPicker } from './filters/DurationPicker';
 import { Filters } from './filters/Filters';
 import { ListIcon, MapIcon, RefreshIcon } from './icons';
 import { MapView, type MapApi } from './map/MapView';
-import { ResultCard } from './results/ResultCard';
+import { mapOverlay, PICK_COUNT } from './results/MapOverlay';
 import { ResultList, ResultSkeletons } from './results/ResultList';
+import { resultsProblem } from './results/results-problem';
+import { DataNotices, ResultsMessage, WIDEST_RADIUS } from './results/ResultsMessage';
 import { useAnnouncement } from './results/useAnnouncement';
 import { useCarparkResults } from './results/useCarparkResults';
 import { QUICK_PICKS } from './search/quick-picks';
@@ -22,6 +25,7 @@ import { useMediaQuery } from './useMediaQuery';
 import { MAP_AREA_LABEL, useSearchState, type Destination } from './useSearchState';
 
 type View = 'list' | 'map';
+type Selection = { id: string | null; chosenIn: string | null };
 type AreaChoice = { area: MapArea; destination: Destination | null; radius: number };
 
 /** Destinations are re-read from the URL, so compare what they are, not which object they are. */
@@ -33,7 +37,9 @@ export function App() {
   const [origin, setOrigin] = useState<GeoFix | null>(null);
   // Phones open on the map; wider screens show both, so the view only matters below 768px.
   const [view, setView] = useState<View>('map');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // `chosenIn` is the search the user picked it in themselves; null when it was selected for them.
+  const [selection, setSelection] = useState<Selection>({ id: null, chosenIn: null });
+  const selectedId = selection.id;
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const { destination } = state;
   // A map area the user chose to search. It belongs to the destination and radius it was chosen
@@ -46,10 +52,14 @@ export function App() {
   const isPhone = useMediaQuery('(max-width: 767px)');
   const mapVisible = !isPhone || view === 'map';
   const mapApi = useRef<MapApi | null>(null);
-  // The place whose own carpark was last selected automatically (see the effect below).
-  const autoSelectedFor = useRef<string | null>(null);
   const { supported: canLocate, locating, error: locationError, locate, clearError } = useGeolocation();
   const results = useCarparkResults(state, area);
+  const { holdOrder, updatePicks, orderKey } = results;
+  /** Ranks again and starts at the first pick, whatever was selected. */
+  const startOver = useCallback(() => {
+    setSelection((current) => ({ ...current, chosenIn: null }));
+    updatePicks();
+  }, [updatePicks]);
   const announcement = useAnnouncement(results.dataUpdatedAt);
 
   const coverage = useMemo<Coverage | null>(
@@ -59,7 +69,6 @@ export function App() {
 
   const searchArea = useCallback(
     (next: MapArea) => {
-      setSelectedId(null);
       // Before any search there is no destination: the area's centre becomes one, so the list, walking
       // distances and the URL work as they do after a search.
       const center = areaCenter(next);
@@ -78,19 +87,18 @@ export function App() {
   const selectPlace = useCallback(
     (place: Place) => {
       clearError();
-      setSelectedId(null);
-      // Picking a place again selects its carpark again, even if the user closed its card.
-      autoSelectedFor.current = null;
       update({ destination: { lat: place.lat, lng: place.lng, label: place.label, source: 'search' } });
+      // Picking the same place again is a new search too: rank again, from the first pick.
+      startOver();
     },
-    [clearError, update],
+    [clearError, update, startOver],
   );
 
   const locateMe = useCallback(async () => {
     const fix = await locate();
     if (!fix) return;
     setOrigin(fix);
-    setSelectedId(null);
+    startOver();
     const point = { lat: roundCoord(fix.lat), lng: roundCoord(fix.lng) };
     const here: Destination = { ...point, label: 'Current location', source: 'location' };
     update({ destination: here });
@@ -109,52 +117,98 @@ export function App() {
     } catch {
       // Keep the "Current location" label.
     }
-  }, [locate, update, mapVisible, state.radius]);
+  }, [locate, update, startOver, mapVisible, state.radius]);
 
   // Tapping a pin or clicking a list card selects the carpark in both. On phones neither switches the
   // view: a pin's card floats over the map, and "Show on map" is the way from the list to the map.
-  const selectCarpark = useCallback((id: string) => setSelectedId(id), []);
-  const clearSelection = useCallback(() => setSelectedId(null), []);
+  const selectCarpark = useCallback(
+    (id: string | null) => {
+      holdOrder();
+      setSelection({ id, chosenIn: id === null ? null : orderKey });
+    },
+    [holdOrder, orderKey],
+  );
+  const clearSelection = useCallback(() => selectCarpark(null), [selectCarpark]);
 
-  const showOnMap = useCallback((id: string) => {
-    setSelectedId(id);
-    setView('map');
-  }, []);
+  const showOnMap = useCallback(
+    (id: string) => {
+      selectCarpark(id);
+      setView('map');
+    },
+    [selectCarpark],
+  );
 
-  // Select the searched place's own carpark once, when its results first arrive. Later refreshes and the
-  // user's own choices are left alone.
-  const pinnedId = results.ranked?.pinnedId ?? null;
+  // Until the order is held, the first of the suggested carparks that can be used is the selected one. A new
+  // search, filter or sort, and "Update", rank again and so select again. Refresh ranks again too, but keeps
+  // a carpark the user chose: they asked for new figures, not for another carpark.
+  const { ranked, held } = results;
   useEffect(() => {
-    if (!destination || !pinnedId) return;
-    const key = `${destination.lat},${destination.lng},${destination.label}`;
-    if (autoSelectedFor.current === key) return;
-    autoSelectedFor.current = key;
-    setSelectedId(pinnedId);
-  }, [destination, pinnedId]);
+    if (held || !ranked?.main.some(isUsable)) return;
+    const first = ranked.main.slice(0, PICK_COUNT).find(isUsable) ?? ranked.main[0]!;
+    const isListed = (id: string | null) =>
+      [...ranked.main, ...ranked.unavailable].some((row) => row.id === id);
+    setSelection((current) =>
+      current.chosenIn === orderKey && isListed(current.id) ? current : { id: first.id, chosenIn: null },
+    );
+  }, [held, orderKey, ranked]);
 
   const mapRows = useMemo(
     () => (results.ranked ? [...results.ranked.main, ...results.ranked.unavailable] : []),
     [results.ranked],
   );
-  const selectedRow = mapRows.find((row) => row.id === selectedId) ?? null;
-  const mapCard = isPhone && view === 'map' && selectedRow && (
-    <div className={styles.mapCard} role="region" aria-label="Selected carpark">
-      <ResultCard
-        key={selectedRow.id}
-        row={selectedRow}
-        rank={null}
-        atDestination={selectedRow.id === results.ranked?.pinnedId}
-        history={results.trends?.[selectedRow.id] ?? null}
-        showPrice
-        hours={state.hours}
-        origin={origin}
-        selected={false}
-        onHover={setHoveredId}
-        onClose={clearSelection}
-      />
-    </div>
+  const pickIds = useMemo(
+    () => new Set(results.ranked?.main.slice(0, PICK_COUNT).map((row) => row.id)),
+    [results.ranked],
   );
   const fetchedAt = results.availability ? new Date(results.availability.fetchedAt) : null;
+
+  // Shown in the list and, on phones, over the map.
+  const refresh = () => void results.refresh();
+  const within = area ? 'in this map area' : `within ${formatRadius(state.radius)}`;
+  const problem = results.ranked && resultsProblem(results.ranked);
+  const message = problem && (
+    <ResultsMessage
+      problem={problem}
+      within={within}
+      filteredOut={results.ranked!.filteredOut}
+      freeOnly={state.freeOnly}
+      nightOnly={state.nightOnly}
+      onClearFilters={() => update({ freeOnly: false, nightOnly: false })}
+      onWiden={!area && state.radius < WIDEST_RADIUS ? () => update({ radius: WIDEST_RADIUS }) : undefined}
+    />
+  );
+  const dataNotices = (
+    <DataNotices
+      error={results.error !== null}
+      delayedSince={results.availability?.stale ? fetchedAt : null}
+      olderQuery={results.showingOlderQuery}
+      onRetry={refresh}
+    />
+  );
+  const picksChangedButton = results.picksChanged && (
+    <button type="button" className={`btn ${styles.picksChanged}`} onClick={startOver}>
+      Picks changed · Update
+    </button>
+  );
+  const phoneMap =
+    isPhone && view === 'map' && destination
+      ? mapOverlay({
+          results,
+          selectedId,
+          isChosen: selection.chosenIn === orderKey,
+          hours: state.hours,
+          sort: state.sort,
+          origin,
+          onSelect: selectCarpark,
+          message,
+          notices: (
+            <>
+              {dataNotices}
+              {picksChangedButton}
+            </>
+          ),
+        })
+      : null;
 
   return (
     <div className={styles.app} data-view={view}>
@@ -167,7 +221,7 @@ export function App() {
               type="button"
               className="btn btn-icon"
               aria-label="Refresh availability"
-              onClick={() => results.refetch()}
+              onClick={refresh}
             >
               <RefreshIcon />
             </button>
@@ -199,21 +253,19 @@ export function App() {
           </div>
 
           {/* The results list is its own scroll area, so it must be reachable and scrollable by keyboard. */}
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-          <div className={styles.results} tabIndex={0} role="region" aria-label="Results">
-            {results.availability?.stale && fetchedAt && (
-              <p className={styles.banner} data-tone="warn" role="status">
-                Live data is delayed. Showing figures from {formatSgWhen(fetchedAt, new Date())}.
-              </p>
-            )}
-            {results.error && (
-              <div className={styles.banner} data-tone="error" role="alert">
-                <p>Can't load availability. Try again.</p>
-                <button type="button" className="btn" onClick={() => results.refetch()}>
-                  Retry
-                </button>
-              </div>
-            )}
+          {/* Any use of it holds the order. Not "scroll", which also fires when a card is scrolled into view. */}
+          {/* eslint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
+          <div
+            className={styles.results}
+            tabIndex={0}
+            role="region"
+            aria-label="Results"
+            onPointerDown={holdOrder}
+            onWheel={holdOrder}
+            onKeyDown={holdOrder}
+          >
+            {/* eslint-enable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/no-noninteractive-element-interactions */}
+            {dataNotices}
 
             {!destination && (
               <div className={styles.intro}>
@@ -240,11 +292,6 @@ export function App() {
 
             {destination && results.ranked && (
               <>
-                {results.showingOlderQuery && (
-                  <p className={styles.notice}>
-                    Showing the last successful results. They may not match your latest search or filters.
-                  </p>
-                )}
                 {area && (
                   <div className={styles.notice}>
                     <p>
@@ -256,23 +303,20 @@ export function App() {
                     </button>
                   </div>
                 )}
+                {picksChangedButton}
                 <ResultList
                   main={results.ranked.main}
                   trends={results.trends}
                   unavailable={results.ranked.unavailable}
-                  filteredOut={results.ranked.filteredOut}
-                  freeOnly={state.freeOnly}
-                  nightOnly={state.nightOnly}
-                  onClearFilters={() => update({ freeOnly: false, nightOnly: false })}
-                  radius={state.radius}
-                  inMapArea={area !== null}
+                  message={message}
+                  within={within}
                   hours={state.hours}
                   sort={state.sort}
                   origin={origin}
                   selectedId={selectedId}
                   pinnedId={results.ranked.pinnedId}
+                  pinnedMoved={results.ranked.pinnedMoved}
                   dimmed={results.isRefreshing}
-                  onWiden={() => update({ radius: 2000 })}
                   onHover={setHoveredId}
                   onShowOnMap={showOnMap}
                   onSelect={selectCarpark}
@@ -295,7 +339,9 @@ export function App() {
             onSelect={selectCarpark}
             onSearchArea={searchArea}
             onLocate={canLocate ? locateMe : undefined}
-            overlay={mapCard || undefined}
+            pickIds={pickIds}
+            overlay={phoneMap?.overlay}
+            overlayControls={phoneMap?.controls}
             onMapClick={isPhone ? clearSelection : undefined}
           />
         </section>
