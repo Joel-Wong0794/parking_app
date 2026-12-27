@@ -178,7 +178,7 @@ test('clicking a list card selects its carpark on the map', async ({ page }) => 
   await expect(page.locator(`.leaflet-marker-icon[title^="${name}:"] .pw-pin[data-selected]`)).toHaveCount(1);
 });
 
-test('searching a place puts its own carpark first and selected, then the rest by best value', async ({
+test('searching a place keeps its own carpark in the first three, labelled and selected', async ({
   page,
 }) => {
   await page.goto('/?start=2030-03-05T14:00');
@@ -194,13 +194,16 @@ test('searching a place puts its own carpark first and selected, then the rest b
   await expect(floating).toContainText('190 Toa Payoh Central');
 
   await openList(page);
+  // Blk 190 Toa Payoh Central MSCP is about 70 m from the hub. It is always among the first three.
   const cards = page.getByRole('article');
-  // Blk 190 Toa Payoh Central MSCP is about 70 m from the hub.
-  await expect(cards.first()).toContainText('At your destination');
-  await expect(cards.first()).toContainText('190 Toa Payoh Central');
-  await expect(cards.first()).toHaveAttribute('data-selected', 'true');
-  await expect(cards.first()).not.toContainText('#1');
-  await expect(cards.nth(1)).toContainText('#1');
+  const own = cards.filter({ hasText: 'At your destination' });
+  await expect(own).toContainText('190 Toa Payoh Central');
+  await expect(own).toHaveAttribute('data-selected', 'true');
+  const labelled = await cards.evaluateAll(
+    (all) => all.slice(0, 3).filter((card) => card.textContent!.includes('At your destination')).length,
+  );
+  expect(labelled).toBe(1);
+  await expect(cards.first()).toContainText('#1');
 });
 
 test('before any search, zooming the map in offers to show carparks in that area', async ({ page }) => {

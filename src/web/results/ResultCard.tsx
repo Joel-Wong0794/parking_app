@@ -23,7 +23,7 @@ import type { ResultRow } from './useCarparkResults';
 type Props = {
   row: ResultRow;
   rank: number | null;
-  /** The searched place's own carpark, shown first. */
+  /** The searched place's own carpark. */
   atDestination: boolean;
   /** Lots free at each 10-minute slot of the past 30 minutes, oldest first; null when not loaded. */
   history: (number | null)[] | null;

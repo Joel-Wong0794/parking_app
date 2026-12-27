@@ -72,6 +72,8 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       ...carpark,
       status: getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
+      total: carpark.lots?.total ?? null,
+      lotsBefore: null,
       cost:
         carpark.source === 'hdb' ? estimateCost(carpark, startAt, hours) : otherCost(carpark, startAt, hours),
       // Malls and URA carparks have no HDB night scheme, so they never match "Night parking".

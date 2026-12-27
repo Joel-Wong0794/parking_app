@@ -271,6 +271,7 @@ export function App() {
                   origin={origin}
                   selectedId={selectedId}
                   pinnedId={results.ranked.pinnedId}
+                  pinnedMoved={results.ranked.pinnedMoved}
                   dimmed={results.isRefreshing}
                   onWiden={() => update({ radius: 2000 })}
                   onHover={setHoveredId}
