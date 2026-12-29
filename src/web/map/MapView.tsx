@@ -208,7 +208,11 @@ export function MapView({
     const addPin = (row: ResultRow) => {
       const highlighted = row.id === selectedId || row.id === hoveredId;
       const lots =
-        row.source === 'site' ? '' : row.lots ? `, ${row.lots.available} lots free` : ', lots unavailable';
+        row.status === 'no-live-count'
+          ? ''
+          : row.lots
+            ? `, ${row.lots.available} lots free`
+            : ', lots unavailable';
       L.marker([row.lat, row.lng], {
         icon: pinIcon(row, highlighted),
         title: `${carparkName(row)}: ${STATUS_LABEL[row.status]}${lots}`,

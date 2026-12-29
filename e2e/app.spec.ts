@@ -34,6 +34,18 @@ test('a hospital carpark with no live count leads its own search and shows a pri
   await expectNoSeriousA11yViolations(page);
 });
 
+test('a URA carpark missing from the live feed is listed with its price', async ({ page }) => {
+  await page.goto('/?to=Amoy+Street&lat=1.2812&lng=103.8472&h=2&start=2026-12-07T10:00');
+  await openList(page);
+  const amoy = page.getByRole('article', { name: /Amoy St$/ });
+  await expect(amoy).toContainText('No live count');
+  await expect(amoy).toContainText(/S\$\d/);
+  await amoy.getByRole('button', { name: 'Details' }).click();
+  await expect(amoy).toContainText('Total car lots');
+  await expect(amoy).toContainText('No live lot count. Rates from the URA Data Service.');
+  await expectNoSeriousA11yViolations(page);
+});
+
 test('first visit opens the map, and the list shows the intro, without asking for location', async ({
   page,
 }) => {

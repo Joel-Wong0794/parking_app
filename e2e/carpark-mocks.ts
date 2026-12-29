@@ -37,6 +37,7 @@ function toResult(carpark: MockCarpark): CarparkResult {
       lng,
       distanceM,
       lots: { available, total: null, updatedAt: COUNTED_AT },
+      carLots: null,
       uraRates: null,
       rates: {
         name,

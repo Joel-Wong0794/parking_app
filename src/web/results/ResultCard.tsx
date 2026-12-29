@@ -127,7 +127,7 @@ export function ResultCard({
             )}
           </p>
           <p className={`${styles.sub} tabular`}>
-            {row.source === 'site'
+            {row.status === 'no-live-count'
               ? 'Lots not published'
               : !row.lots
                 ? 'Lots unavailable'

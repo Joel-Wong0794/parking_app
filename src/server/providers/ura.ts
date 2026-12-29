@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { UraCarpark } from '../../shared/domain/carpark.js';
+import { isInSingapore, type LatLng } from '../../shared/domain/geo.js';
 import type { UraCharge, UraRateBand } from '../../shared/domain/ura-rates.js';
 import { ProviderError } from './errors.js';
 
@@ -22,6 +24,14 @@ const recordSchema = z.object({
   sunPHMin: z.string().optional(),
 });
 export type UraRecord = z.input<typeof recordSchema>;
+const carparkSchema = z.object({
+  ppCode: z.string(),
+  ppName: z.string(),
+  vehCat: z.literal('Car'),
+  parkCapacity: z.number().optional(),
+  /** "easting,northing" in SVY21. A long street can have several points. */
+  geometries: z.array(z.object({ coordinates: z.string() })).min(1),
+});
 const responseSchema = z.object({ Status: z.string(), Result: z.array(z.unknown()) });
 
 /** "07.00 AM" → 420. Null when not in that form. */
@@ -63,8 +73,41 @@ export function parseUraRates(records: readonly unknown[]): Record<string, UraRa
   return byCode;
 }
 
-/** Fetches every carpark's rates. URA needs a token, issued per day, alongside the access key. */
-export async function fetchUraRates(accessKey: string): Promise<Record<string, UraRateBand[]>> {
+/** URA puts a stray space after the 22nd character of longer names: "ADAM RD - DUNEARN CLOS E OFF ST". */
+export function tidyUraName(name: string): string {
+  const joined = name[22] === ' ' ? name.slice(0, 22) + name.slice(23) : name;
+  return joined.replace(/\s+/g, ' ').trim();
+}
+
+/** Lists each car carpark once, at its first map point. Carparks without a point in Singapore are skipped. */
+export function parseUraCarparks(
+  records: readonly unknown[],
+  toLatLng: (easting: number, northing: number) => LatLng,
+): UraCarpark[] {
+  const byId = new Map<string, UraCarpark>();
+  for (const raw of records) {
+    const parsed = carparkSchema.safeParse(raw);
+    if (!parsed.success) continue;
+    const row = parsed.data;
+    const id = `URA-${row.ppCode.trim()}`;
+    if (byId.has(id)) continue;
+    const [easting, northing] = row.geometries[0]!.coordinates.split(',').map(Number);
+    if (!Number.isFinite(easting) || !Number.isFinite(northing)) continue;
+    const { lat, lng } = toLatLng(easting!, northing!);
+    if (!isInSingapore({ lat, lng })) continue;
+    byId.set(id, {
+      id,
+      name: tidyUraName(row.ppName),
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+      carLots: row.parkCapacity || null,
+    });
+  }
+  return [...byId.values()];
+}
+
+/** Fetches every carpark's rate rows. URA needs a token, issued per day, alongside the access key. */
+export async function fetchUraRecords(accessKey: string): Promise<unknown[]> {
   const tokenResponse = await fetch(TOKEN_URL, {
     headers: { ...HEADERS, AccessKey: accessKey },
     signal: AbortSignal.timeout(15_000),
@@ -82,5 +125,5 @@ export async function fetchUraRates(accessKey: string): Promise<Record<string, U
   if (!response.ok) throw new ProviderError(`URA carpark rates responded ${response.status}`);
   const body = responseSchema.parse(await response.json());
   if (body.Status !== 'Success') throw new ProviderError(`URA carpark rates status ${body.Status}`);
-  return parseUraRates(body.Result);
+  return body.Result;
 }

@@ -6,7 +6,7 @@ import { isInSingapore } from '../shared/domain/geo.js';
 import { parseFreeParking, parseShortTermHours } from '../shared/domain/hours.js';
 import { TARIFFS } from '../shared/domain/tariffs.js';
 import { estimateMallCost, isEntryBarred } from '../shared/domain/mall-rates.js';
-import { loadCarparks, loadSiteCarparks } from './carpark-data.js';
+import { loadCarparks, loadSiteCarparks, loadUraCarparks, loadUraRates } from './carpark-data.js';
 
 const carparks = loadCarparks();
 const file = JSON.parse(readFileSync('data/carparks.json', 'utf8')) as { count: number };
@@ -75,5 +75,20 @@ describe('data/site-carparks.json', () => {
   it('keeps visitors out of SGH Carpark G on weekday daytimes', () => {
     expect(isEntryBarred(site('SITE-sgh-g').rates, at('2026-12-08T10:00'), [])).toBe(true);
     expect(isEntryBarred(site('SITE-sgh-g').rates, at('2026-12-12T10:00'), [])).toBe(false);
+  });
+});
+
+describe('data/ura-carparks.json', () => {
+  const uraCarparks = loadUraCarparks();
+
+  it('places a plausible number of carparks inside Singapore, each once', () => {
+    expect(uraCarparks.length).toBeGreaterThan(500);
+    expect(new Set(uraCarparks.map((c) => c.id)).size).toBe(uraCarparks.length);
+    expect(uraCarparks.filter((c) => !isInSingapore(c)).map((c) => c.id)).toEqual([]);
+  });
+
+  it('is recorded together with the rates, so every carpark has some', () => {
+    const rates = loadUraRates();
+    expect(uraCarparks.filter((c) => !rates[c.id.slice('URA-'.length)]).map((c) => c.id)).toEqual([]);
   });
 });

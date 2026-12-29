@@ -3,6 +3,7 @@ import type { OtherCarpark } from '../../shared/domain/carpark.js';
 import { isInSingapore } from '../../shared/domain/geo.js';
 import { toSgTimestamp } from '../../shared/domain/sg-time.js';
 import { ProviderError } from './errors.js';
+import { tidyUraName } from './ura.js';
 
 const AVAILABILITY_URL = 'https://datamall2.mytransport.sg/ltaodataservice/CarParkAvailabilityv2';
 /** DataMall returns at most 500 records per call; `$skip` pages through the rest. */
@@ -54,7 +55,7 @@ export function parseLtaCarparks(records: readonly LtaRecord[], updatedAt: strin
     if (carparks.has(id)) continue;
     carparks.set(id, {
       id,
-      name: record.Development.trim(),
+      name: record.Agency === 'URA' ? tidyUraName(record.Development) : record.Development.trim(),
       area: record.Area.trim(),
       agency: record.Agency,
       lat,

@@ -1,5 +1,11 @@
 import { createApp, type Providers } from './app.js';
-import { loadCarparks, loadMallRates, loadSiteCarparks, loadUraRates } from './carpark-data.js';
+import {
+  loadCarparks,
+  loadMallRates,
+  loadSiteCarparks,
+  loadUraCarparks,
+  loadUraRates,
+} from './carpark-data.js';
 import { loadEnv } from './env.js';
 import { fetchDataGovAvailability } from './providers/datagov.js';
 import { createFixtureProviders } from './providers/fixtures.js';
@@ -12,6 +18,7 @@ export function createProductionApp() {
   const env = loadEnv();
   const carparks = loadCarparks();
   const uraRates = loadUraRates();
+  const uraCarparks = loadUraCarparks();
   const mallRates = loadMallRates();
   const siteCarparks = loadSiteCarparks();
 
@@ -21,6 +28,7 @@ export function createProductionApp() {
       store: createMemoryStore(),
       carparks,
       uraRates,
+      uraCarparks,
       mallRates,
       siteCarparks,
       providers: createFixtureProviders(),
@@ -30,7 +38,7 @@ export function createProductionApp() {
   const store = createStore(env);
   const oneMap = createOneMap(env, store);
   const ltaKey = env.LTA_ACCOUNT_KEY;
-  if (!ltaKey) console.warn('LTA_ACCOUNT_KEY not set: listing HDB carparks only.');
+  if (!ltaKey) console.warn('LTA_ACCOUNT_KEY not set: no malls, and no live lots for URA carparks.');
   const providers: Providers = {
     fetchLots: () => fetchDataGovAvailability(env.DATA_GOV_SG_API_KEY),
     fetchLotsAt: (at) => fetchDataGovAvailability(env.DATA_GOV_SG_API_KEY, at),
@@ -38,5 +46,5 @@ export function createProductionApp() {
     search: oneMap.search,
     reverse: oneMap.reverse,
   };
-  return createApp({ store, carparks, uraRates, mallRates, siteCarparks, providers });
+  return createApp({ store, carparks, uraRates, uraCarparks, mallRates, siteCarparks, providers });
 }
