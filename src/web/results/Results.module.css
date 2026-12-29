@@ -246,6 +246,27 @@
   margin-top: var(--space-3);
 }
 
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+}
+
+.banner[data-tone='warn'] {
+  background: var(--banner-warn-bg);
+}
+
+.banner[data-tone='error'] {
+  background: var(--banner-error-bg);
+}
+
 .empty {
   display: grid;
   justify-items: start;

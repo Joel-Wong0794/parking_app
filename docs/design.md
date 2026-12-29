@@ -16,9 +16,15 @@ contrast in both themes.
 
 - **Phones (< 768px):** header, then search, then one row with parking time (1h–4h, 1h by default, always in view
   because it changes every price) and the Filters button with its summary, then the map or the
-  list, switched by a List/Map bar at the bottom (thumb reach). Phones open on the map. Tapping a pin
-  shows that carpark's card floating over the lower half of the map, with Directions and Details;
-  × or a tap on the map closes it. "Show on map" in a list card's Details does the reverse.
+  list, switched by a List/Map bar at the bottom (thumb reach). Phones open on the map. The first three
+  carparks of the list sit in a strip over its lower half, one card at a time with the edge of the next in
+  view: label, status, price, lots free, walk, a one-line reason, "Navigate with …" and Details. The strip
+  moves sideways only. Its card and pin are highlighted together, and its pins never join a cluster.
+  Tapping another pin shows that carpark's card alone; × or a tap on the map closes it, and "Show picks"
+  brings the strip back. "Show on map" in a list card's Details selects that carpark on the map.
+  Errors, delayed data and empty results show in the strip's place, with the same buttons as in the list.
+- **Labels:** "Top pick" only for a carpark that seems to have space. When none does, the first card says
+  "Best chance" and warns. A full, unknown or not-allowed carpark is never called a pick.
   "Use my location" centres the map on you at street level and shows every carpark in view.
 - **Map pins:** status colour and lots free. Malls and developments are shopping bags (a handle on top); HDB and URA
   carparks are rounded rectangles; groups of nearby carparks are circles.
@@ -38,6 +44,8 @@ contrast in both themes.
 - Search uses the ARIA combobox pattern; Up/Down/Enter/Escape work.
 - Details are disclosures (`aria-expanded`, `aria-controls`); Escape closes and returns focus.
 - The map is supplementary: everything on it is also in the list.
+- Previous and next buttons (44px) move the strip, so swiping is never the only way; the card they reach is
+  read out. The navigate button stays in view when Details make the card scroll.
 - A polite live region says "Results updated" at most once a minute.
 - Touch targets are at least 44px. `prefers-reduced-motion` turns off fades and smooth scrolling.
 - The e2e suite runs axe on key screens and fails on serious or critical issues.

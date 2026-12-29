@@ -1,4 +1,4 @@
-# 009: List carparks that no live feed covers
+# 010: List carparks that no live feed covers
 
 Date: 2026-12-29 · Status: accepted
 
@@ -11,7 +11,8 @@ has been closed to cars since 1 July 2026.
 **Decision.** Record such carparks by hand in `data/site-carparks.json`: location, rates as the operator's
 own page words them, a link to that page and the date it was read. They appear with the status "No live
 count" and stay in the main list. "Unknown" still means a count is missing or too old, and still moves a
-carpark to the Unavailable group. A carpark whose listing says "No Entry" when the visit starts is "not
+carpark to the Unavailable group. Best value ranks them after carparks known to have space and before those
+nearly full, and never says they have space. A carpark whose listing says "No Entry" when the visit starts is "not
 allowed".
 
 **Consequences.** Nothing refreshes this file: re-read each operator's page now and then and update

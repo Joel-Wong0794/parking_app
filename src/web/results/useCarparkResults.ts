@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CarparkResult, CarparksResponse } from '../../shared/api-schemas';
 import { findDestinationCarpark } from '../../shared/domain/destination-carpark';
 import { distanceMeters, roundCoord } from '../../shared/domain/geo';
 import { estimateMallCost, isEntryBarred, type RateListing } from '../../shared/domain/mall-rates';
 import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/pricing';
-import { rankCarparks, type Rankable } from '../../shared/domain/ranking';
+import { isUsable, rankCarparks, type Rankable } from '../../shared/domain/ranking';
 import { fromSgLocalInput } from '../../shared/domain/sg-time';
 import { getStatus } from '../../shared/domain/status';
 import { TARIFFS } from '../../shared/domain/tariffs';
@@ -14,6 +14,7 @@ import { fetchCarparks } from '../api';
 import { areaCenter, areaRadius, isInArea, type MapArea } from '../map/area';
 import { MAP_AREA_LABEL, type SearchState } from '../useSearchState';
 import { useCarparkTrends } from './useCarparkTrends';
+import { useHeldOrder } from './useHeldOrder';
 
 export type ResultRow = CarparkResult & Rankable & { cost: CostEstimate };
 
@@ -59,7 +60,7 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
     (lastGood.destinationKey !== destinationKey || lastGood.radius !== radius || lastGood.area !== area);
 
   const { hours, start, sort, hideFull, freeOnly, nightOnly } = state;
-  const ranked = useMemo(() => {
+  const found = useMemo(() => {
     if (!shown || !destination) return null;
     const now = new Date();
     const startAt = (start && fromSgLocalInput(start)) || now;
@@ -68,10 +69,11 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
           .filter((carpark) => isInArea(carpark, area))
           .map((carpark) => ({ ...carpark, distanceM: Math.round(distanceMeters(destination, carpark)) }))
       : shown.carparks;
-    const rows: ResultRow[] = carparks.map((carpark) => ({
+    return carparks.map((carpark) => ({
       ...carpark,
       status: carpark.source === 'site' ? 'no-live-count' : getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
+      total: carpark.lots?.total ?? null,
       cost:
         carpark.source === 'hdb'
           ? estimateCost(carpark, startAt, hours)
@@ -81,28 +83,67 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       // Malls, URA carparks and hospitals have no HDB night scheme, so they never match "Night parking".
       nightParking: carpark.source === 'hdb' && carpark.nightParking,
     }));
-    // A searched place's own carpark leads the list. Not for "Current location" or a map area, which are
-    // not places with a carpark of their own.
+  }, [shown, destination, area, hours, start]);
+
+  // Trends load after the list, never delaying it. They are asked for every carpark found, not for the
+  // ranked list: the ranking needs the trends. Carparks with no count have nothing to compare.
+  const trendIds = useMemo(() => (found ?? []).filter((row) => row.lots).map((row) => row.id), [found]);
+  const { lots: trends, settled: trendsSettled } = useCarparkTrends(trendIds);
+
+  // Lots free now say little about a later visit.
+  const checkSpace = start === null;
+  const fresh = useMemo(() => {
+    if (!found || !destination) return null;
+    const rows: ResultRow[] = found.map((row) => ({ ...row, lotsBefore: trends?.[row.id]?.[0] ?? null }));
+    // A searched place's own carpark always gets a place near the top. Not for "Current location" or a map
+    // area, which are not places with a carpark of their own.
     const isPlace = destination.source === 'search' && destination.label !== MAP_AREA_LABEL;
     const pinned = isPlace
       ? findDestinationCarpark(rows, destination.label, (row) =>
           row.source === 'hdb' ? row.address : row.name,
         )
       : null;
-    return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly }, pinned?.id ?? null);
-  }, [shown, destination, area, hours, start, sort, hideFull, freeOnly, nightOnly]);
+    return rankCarparks(rows, sort, { hideFull, freeOnly, nightOnly }, pinned?.id ?? null, checkSpace);
+  }, [found, trends, destination, sort, hideFull, freeOnly, nightOnly, checkSpace]);
 
-  // Trends load after the list, never delaying it. Carparks with no count have nothing to compare.
-  const trendIds = useMemo(
-    () =>
-      ranked ? [...ranked.main, ...ranked.unavailable].filter((row) => row.lots).map((row) => row.id) : [],
-    [ranked],
-  );
-  const trends = useCarparkTrends(trendIds);
+  const orderKey = JSON.stringify([
+    destinationKey,
+    area,
+    radius,
+    hours,
+    start,
+    sort,
+    hideFull,
+    freeOnly,
+    nightOnly,
+  ]);
+  const { ranked, held, changed, hold, release } = useHeldOrder(fresh, {
+    key: orderKey,
+    // With nothing to pick there is nothing to hold: the first carpark with space ranks as usual.
+    ready: query.data !== undefined && (fresh?.main.some(isUsable) ?? false),
+    trendsSettled,
+    isPick: isUsable,
+  });
+
+  const { refetch } = query;
+  const refresh = useCallback(async () => {
+    await refetch();
+    release();
+  }, [refetch, release]);
 
   return {
     ranked,
     trends,
+    /** False for a scheduled start: lots free now were not used to rank. */
+    checkSpace,
+    /** Identifies the search this order belongs to. */
+    orderKey,
+    /** True once the order is held still: see useHeldOrder. */
+    held,
+    /** A fresh ranking would start with another carpark. */
+    picksChanged: changed,
+    holdOrder: hold,
+    updatePicks: release,
     availability: shown?.availability ?? null,
     isLoading: destination !== null && shown === null && query.isFetching,
     /** True while a new radius loads over the previous results. */
@@ -110,7 +151,8 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
     error: query.error,
     showingOlderQuery,
     dataUpdatedAt: query.dataUpdatedAt,
-    refetch: query.refetch,
+    /** Loads new figures, then ranks again. */
+    refresh,
   };
 }
 

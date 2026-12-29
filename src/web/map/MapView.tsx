@@ -31,8 +31,12 @@ type Props = {
   onSelect: (id: string) => void;
   onSearchArea: (area: MapArea) => void;
   onLocate?: () => void;
-  /** Floats over the lower part of the map (the selected carpark's card on phones). */
+  /** Suggested carparks: always shown as pins, never merged into a cluster. */
+  pickIds: ReadonlySet<string>;
+  /** Floats over the lower part of the map on phones. */
   overlay?: ReactNode;
+  /** Shares a row with the recentre button, above the overlay. */
+  overlayControls?: ReactNode;
   /** A tap on the map itself, not on a pin or button. */
   onMapClick?: () => void;
   apiRef?: RefObject<MapApi | null>;
@@ -56,6 +60,24 @@ const NO_CLUSTER_FROM_ZOOM = 17;
 const LOCATE_ZOOM = 16;
 const ACCURACY_CAP_M = 500;
 const ORIGIN_BLUE = '#0b5fff';
+
+/** Space kept between the edge of the visible map and the pins that matter. */
+const EDGE_PX = 48;
+/** The least map height worth fitting pins into. */
+const MIN_FIT_PX = 80;
+
+/** Height of the map above whatever floats over its lower part. */
+const visibleHeight = (map: L.Map, bottom: HTMLElement | null, hasOverlay: boolean): number =>
+  hasOverlay && bottom ? bottom.offsetTop : map.getSize().y;
+
+/** The part of the map the user can see. */
+const visibleArea = (map: L.Map, height: number): MapArea =>
+  toArea(
+    L.latLngBounds(
+      map.containerPointToLatLng([0, 0]),
+      map.containerPointToLatLng([map.getSize().x, Math.max(height, MIN_FIT_PX)]),
+    ),
+  );
 
 const tileUrl = (dark: boolean) =>
   `https://www.onemap.gov.sg/maps/tiles/${dark ? 'Night' : 'Default'}/{z}/{x}/{y}.png`;
@@ -99,7 +121,9 @@ export function MapView({
   onSelect,
   onSearchArea,
   onLocate,
+  pickIds,
   overlay,
+  overlayControls,
   onMapClick,
   apiRef,
 }: Props) {
@@ -112,8 +136,16 @@ export function MapView({
   const mapClickRef = useRef(onMapClick);
   mapClickRef.current = onMapClick;
   const hasOverlay = Boolean(overlay);
+  const hasOverlayRef = useRef(hasOverlay);
+  hasOverlayRef.current = hasOverlay;
+  /** True while the map moves itself to show the selected pin, which is not the user looking elsewhere. */
+  const movingItself = useRef(false);
   const [zoom, setZoom] = useState(12);
+  /** The selected pin the map last moved to, so new figures alone never move it again. */
+  const shownPin = useRef<string | null>(null);
   const [view, setView] = useState<MapArea | null>(null);
+  /** False after the map moved itself: only the user looking elsewhere offers a search of that area. */
+  const [movedByUser, setMovedByUser] = useState(true);
 
   // Create the map once.
   useEffect(() => {
@@ -139,7 +171,11 @@ export function MapView({
     placesRef.current = L.layerGroup().addTo(map);
     map.on('click', () => mapClickRef.current?.());
     map.on('zoomend', () => setZoom(map.getZoom()));
-    map.on('moveend', () => setView(toArea(map.getBounds())));
+    map.on('moveend', () => {
+      setMovedByUser(!movingItself.current);
+      movingItself.current = false;
+      setView(visibleArea(map, visibleHeight(map, bottomRef.current, hasOverlayRef.current)));
+    });
     // The first view is set before these listeners exist; phones now open on the map, so read it here.
     setView(toArea(map.getBounds()));
     mapRef.current = map;
@@ -187,7 +223,9 @@ export function MapView({
       rows.forEach(addPin);
       return;
     }
-    const points = rows.map((row) => ({ ...map.project([row.lat, row.lng], zoom), item: row }));
+    rows.filter((row) => pickIds.has(row.id)).forEach(addPin);
+    const others = rows.filter((row) => !pickIds.has(row.id));
+    const points = others.map((row) => ({ ...map.project([row.lat, row.lng], zoom), item: row }));
     for (const cluster of gridCluster(points, CLUSTER_CELL_PX)) {
       if (cluster.items.length === 1 || cluster.items.some((row) => row.id === selectedId)) {
         cluster.items.forEach(addPin);
@@ -201,7 +239,7 @@ export function MapView({
         .on('click', () => map.fitBounds(bounds, { padding: [48, 48] }))
         .addTo(layer);
     }
-  }, [rows, selectedId, hoveredId, zoom, onSelect]);
+  }, [rows, selectedId, hoveredId, pickIds, zoom, onSelect]);
 
   // Origin (blue dot with accuracy circle) and destination (dark pin). Both can show at once.
   useEffect(() => {
@@ -242,7 +280,7 @@ export function MapView({
     if (active) mapRef.current?.invalidateSize();
   }, [active]);
 
-  // Fit the destination plus the top 5 results once per search, when the map is visible.
+  // Fit the destination plus the top results once per search, when the map is visible.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !destination || !active) return;
@@ -260,28 +298,49 @@ export function MapView({
     fittedFor.current = key;
     const points: L.LatLngTuple[] = [
       [destination.lat, destination.lng],
-      ...rows.slice(0, 5).map((r): L.LatLngTuple => [r.lat, r.lng]),
+      ...rows.slice(0, hasOverlay ? pickIds.size : 5).map((r): L.LatLngTuple => [r.lat, r.lng]),
     ];
-    map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 17 });
-  }, [destination, rows, active, coverage]);
+    // On the smallest phones little map is left uncovered: then fit as if at least MIN_FIT_PX were.
+    const height = Math.max(visibleHeight(map, bottomRef.current, hasOverlay), 2 * EDGE_PX + MIN_FIT_PX);
+    map.fitBounds(L.latLngBounds(points), {
+      paddingTopLeft: [EDGE_PX, EDGE_PX],
+      paddingBottomRight: [EDGE_PX, EDGE_PX + Math.max(0, map.getSize().y - height)],
+      maxZoom: 17,
+      animate: false,
+    });
+  }, [destination, rows, active, coverage, hasOverlay, pickIds]);
 
-  // Bring the selected carpark into view, above anything floating over the bottom of the map.
+  // Bring the selected carpark into view, above anything floating over the bottom of the map: once when it is
+  // selected or the map appears, not at every refresh, so the user can look around.
   useEffect(() => {
     const map = mapRef.current;
     const row = rows.find((r) => r.id === selectedId);
-    if (!map || !row || !active) return;
+    if (!map || !row || !active) {
+      shownPin.current = null;
+      return;
+    }
+    const pin = `${row.id} ${hasOverlay}`;
+    if (shownPin.current === pin) return;
+    shownPin.current = pin;
     const size = map.getSize();
-    const covered = hasOverlay ? (bottomRef.current?.offsetHeight ?? 0) : 0;
-    const visibleHeight = size.y - covered;
+    const height = visibleHeight(map, bottomRef.current, hasOverlay);
     const point = map.latLngToContainerPoint([row.lat, row.lng]);
-    const margin = 48;
+    // With little map left uncovered, a smaller margin still leaves room for the pin.
+    const marginY = Math.min(EDGE_PX, height / 4);
     const inView =
-      point.x > margin && point.x < size.x - margin && point.y > margin && point.y < visibleHeight - margin;
-    if (!inView) map.panBy([point.x - size.x / 2, point.y - visibleHeight / 2]);
+      point.x > EDGE_PX && point.x < size.x - EDGE_PX && point.y > marginY && point.y < height - marginY;
+    if (inView) return;
+    movingItself.current = true;
+    const offset = L.point(point.x - size.x / 2, point.y - height / 2);
+    map.panBy(offset);
+    // Stopping an earlier move ends that one first, which clears the flag. Leaflet jumps instead of gliding
+    // when the pin is more than a screen away, and that move has already ended here.
+    movingItself.current = size.contains(offset);
   }, [selectedId, rows, active, hasOverlay]);
 
   // With no results yet (first launch), nothing is covered, so any view can be searched.
-  const showAreaButton = active && view !== null && (coverage === null || !coversView(coverage, view));
+  const showAreaButton =
+    active && view !== null && (coverage === null || (movedByUser && !coversView(coverage, view)));
   const areaSearchable = view !== null && canSearchArea(view);
 
   return (
@@ -298,16 +357,19 @@ export function MapView({
         </button>
       )}
       <div ref={bottomRef} className={styles.bottom}>
-        {onLocate && (
-          <button
-            type="button"
-            className={`btn btn-icon ${styles.recentre}`}
-            onClick={onLocate}
-            aria-label="Recentre on me"
-          >
-            <CrosshairIcon />
-          </button>
-        )}
+        <div className={styles.controls}>
+          {overlayControls}
+          {onLocate && (
+            <button
+              type="button"
+              className={`btn btn-icon ${styles.recentre}`}
+              onClick={onLocate}
+              aria-label="Recentre on me"
+            >
+              <CrosshairIcon />
+            </button>
+          )}
+        </div>
         {overlay}
       </div>
     </div>

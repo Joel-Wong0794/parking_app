@@ -1,7 +1,8 @@
 /**
  * How lots free have moved over the past 30 minutes, for HDB carparks. The server reads
  * data.gov.sg's snapshot at each 10-minute boundary of that half hour; the card compares the current
- * count with the one from 30 minutes ago. Trends are shown only: they never change the order of the list.
+ * count with the one from 30 minutes ago. Best value also uses that count to see which carparks are running
+ * out (ranking.ts).
  */
 export const TREND_SLOT_MS = 10 * 60_000;
 /** The current 10-minute boundary and the three before it: 30 minutes of history. */
