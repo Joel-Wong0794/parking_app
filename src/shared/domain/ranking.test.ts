@@ -93,6 +93,18 @@ describe('rankCarparks', () => {
     expect(rankCarparks(items, 'closest', defaults).filteredOut).toBe(0);
   });
 
+  it('keeps carparks without a live count in the main list, but last for most space', () => {
+    const items = [
+      item('site', { status: 'no-live-count', available: null, distanceM: 10 }),
+      item('old-count', { status: 'unknown' }),
+      item('counted', { distanceM: 300 }),
+    ];
+    const closest = rankCarparks(items, 'closest', { ...defaults, hideFull: true });
+    expect(ids(closest.main)).toEqual(['site', 'counted']);
+    expect(ids(closest.unavailable)).toEqual(['old-count']);
+    expect(ids(rankCarparks(items, 'most-space', defaults).main)).toEqual(['counted', 'site']);
+  });
+
   it('sorts by distance for closest', () => {
     const items = [item('b', { distanceM: 800 }), item('a', { distanceM: 200 })];
     expect(ids(rankCarparks(items, 'closest', defaults).main)).toEqual(['a', 'b']);

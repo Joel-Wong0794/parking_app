@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CarparkResult, CarparksResponse } from '../../shared/api-schemas';
 import { findDestinationCarpark } from '../../shared/domain/destination-carpark';
 import { distanceMeters, roundCoord } from '../../shared/domain/geo';
-import { estimateMallCost } from '../../shared/domain/mall-rates';
+import { estimateMallCost, isEntryBarred, type RateListing } from '../../shared/domain/mall-rates';
 import { estimateCost, UNLISTED, type CostEstimate } from '../../shared/domain/pricing';
 import { rankCarparks, type Rankable } from '../../shared/domain/ranking';
 import { fromSgLocalInput } from '../../shared/domain/sg-time';
@@ -70,11 +70,15 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       : shown.carparks;
     const rows: ResultRow[] = carparks.map((carpark) => ({
       ...carpark,
-      status: getStatus(carpark.lots, now),
+      status: carpark.source === 'site' ? 'no-live-count' : getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
       cost:
-        carpark.source === 'hdb' ? estimateCost(carpark, startAt, hours) : otherCost(carpark, startAt, hours),
-      // Malls and URA carparks have no HDB night scheme, so they never match "Night parking".
+        carpark.source === 'hdb'
+          ? estimateCost(carpark, startAt, hours)
+          : carpark.source === 'lta'
+            ? otherCost(carpark, startAt, hours)
+            : listedCost(carpark.rates, startAt, hours),
+      // Malls, URA carparks and hospitals have no HDB night scheme, so they never match "Night parking".
       nightParking: carpark.source === 'hdb' && carpark.nightParking,
     }));
     // A searched place's own carpark leads the list. Not for "Current location" or a map area, which are
@@ -118,10 +122,19 @@ function otherCost(
 ): CostEstimate {
   const cents = carpark.uraRates && estimateUraCost(carpark.uraRates, start, hours, TARIFFS.publicHolidays);
   if (typeof cents === 'number') return { kind: 'priced', cents, basis: 'ura', caveats: [] };
-  const listed = carpark.rates && estimateMallCost(carpark.rates, start, hours, TARIFFS.publicHolidays);
-  if (typeof listed !== 'number') return UNLISTED;
+  return carpark.rates ? listedCost(carpark.rates, start, hours) : UNLISTED;
+}
+
+/** Prices a visit from a listing's text: LTA OneMotoring's, or the operator's own page. */
+function listedCost(rates: RateListing, start: Date, hours: number): CostEstimate {
+  const listed = estimateMallCost(rates, start, hours, TARIFFS.publicHolidays);
+  if (listed === null) {
+    return isEntryBarred(rates, start, TARIFFS.publicHolidays)
+      ? { kind: 'not-allowed', reason: 'No public entry at this time' }
+      : UNLISTED;
+  }
   // Rates such as IMM's ("first hour free, first entry only") are priced as the day's first entry.
-  const firstEntry = Object.values(carpark.rates!).some((text) => /\b(?:1st|first) entry\b/i.test(text));
+  const firstEntry = Object.values(rates).some((text) => /\b(?:1st|first) entry\b/i.test(text));
   return {
     kind: 'priced',
     cents: listed,

@@ -20,7 +20,7 @@ export function formatAddress(raw: string): string {
  * such as "Suntec City" are kept as published.
  */
 export function carparkName(
-  carpark: { source: 'hdb'; address: string } | { source: 'lta'; name: string },
+  carpark: { source: 'hdb'; address: string } | { source: 'lta' | 'site'; name: string },
 ): string {
   const raw = carpark.source === 'hdb' ? carpark.address : carpark.name;
   return raw === raw.toUpperCase() ? formatAddress(raw) : raw;

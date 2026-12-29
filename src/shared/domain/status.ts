@@ -3,7 +3,11 @@ import { parseSgTimestamp } from './sg-time.js';
 /** A lot count older than this says nothing about the lots free now. */
 export const STALE_LOTS_MS = 60 * 60 * 1000;
 
-export type Status = 'plenty' | 'limited' | 'almost-full' | 'full' | 'unknown';
+/**
+ * 'unknown': a count should exist but is missing or too old. 'no-live-count': no feed covers this carpark,
+ * so there is never a count. getStatus never returns it; the caller knows which carparks have a feed.
+ */
+export type Status = 'plenty' | 'limited' | 'almost-full' | 'full' | 'unknown' | 'no-live-count';
 
 export const STATUS_LABEL: Record<Status, string> = {
   plenty: 'Plenty',
@@ -11,6 +15,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   'almost-full': 'Almost full',
   full: 'Full',
   unknown: 'Unknown',
+  'no-live-count': 'No live count',
 };
 
 /** `total` is null when the feed publishes no total (LTA and URA carparks). */

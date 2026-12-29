@@ -50,6 +50,8 @@ const COMPARATORS: Record<SortKey, Compare> = {
 /**
  * Splits carparks into the main list and a collapsed "Unavailable" group, then sorts the main list.
  * Unavailable = no current lot count, not allowed for this visit, or full while "Hide full" is on.
+ * A carpark no feed covers ('no-live-count') stays in the main list: having no counter says nothing about
+ * whether it is usable.
  * `filteredOut` counts carparks the free-only and night-parking filters removed.
  *
  * `pinnedId` is the searched place's own carpark: it always leads the main list, whatever its status

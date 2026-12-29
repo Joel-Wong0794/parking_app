@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { isInSingapore } from '../shared/domain/geo.js';
 import { parseFreeParking, parseShortTermHours } from '../shared/domain/hours.js';
 import { TARIFFS } from '../shared/domain/tariffs.js';
-import { loadCarparks } from './carpark-data.js';
+import { estimateMallCost, isEntryBarred } from '../shared/domain/mall-rates.js';
+import { loadCarparks, loadSiteCarparks } from './carpark-data.js';
 
 const carparks = loadCarparks();
 const file = JSON.parse(readFileSync('data/carparks.json', 'utf8')) as { count: number };
@@ -42,5 +43,37 @@ describe('data/carparks.json', () => {
       if (c.gantryHeight !== null) expect(c.gantryHeight, c.id).toBeGreaterThan(1.5);
       expect(c.decks, c.id).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('data/site-carparks.json', () => {
+  const sites = loadSiteCarparks();
+  const site = (id: string) => sites.find((carpark) => carpark.id === id)!;
+  const at = (local: string) => new Date(`${local}+08:00`);
+
+  it('has unique ids and places every carpark inside Singapore', () => {
+    expect(new Set(sites.map((s) => s.id)).size).toBe(sites.length);
+    expect(sites.filter((s) => !isInSingapore(s)).map((s) => s.id)).toEqual([]);
+  });
+
+  // 8 Dec 2026 is a Tuesday, 13 Dec a Sunday. A listing nobody can price is a typo in the file.
+  it('lists rates the app can price, by day and by night', () => {
+    for (const { id, rates } of sites) {
+      expect(estimateMallCost(rates, at('2026-12-08T18:00'), 2, []), id).toBeGreaterThan(0);
+      expect(estimateMallCost(rates, at('2026-12-12T14:00'), 2, []), id).toBeGreaterThan(0);
+      expect(estimateMallCost(rates, at('2026-12-13T14:00'), 2, []), id).toBeGreaterThan(0);
+      expect(estimateMallCost(rates, at('2026-12-08T22:30'), 2, []), id).toBe(218);
+    }
+  });
+
+  it('prices the National Cancer Centre at S$2.40 an hour, half on Sundays', () => {
+    const { rates } = site('SITE-nccs');
+    expect(estimateMallCost(rates, at('2026-12-08T10:00'), 2, [])).toBe(480);
+    expect(estimateMallCost(rates, at('2026-12-13T10:00'), 2, [])).toBe(240);
+  });
+
+  it('keeps visitors out of SGH Carpark G on weekday daytimes', () => {
+    expect(isEntryBarred(site('SITE-sgh-g').rates, at('2026-12-08T10:00'), [])).toBe(true);
+    expect(isEntryBarred(site('SITE-sgh-g').rates, at('2026-12-12T10:00'), [])).toBe(false);
   });
 });

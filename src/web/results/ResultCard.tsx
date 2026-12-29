@@ -2,9 +2,8 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { distanceMeters, walkMinutes, type LatLng } from '../../shared/domain/geo';
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
 import { describeTrend, type Trend } from '../../shared/domain/lot-trend';
-import { formatMinuteOfDay, formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
+import { formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
 import { freeShare } from '../../shared/domain/status';
-import { describeBand } from '../../shared/domain/ura-rates';
 import {
   carparkName,
   directionsUrl,
@@ -16,6 +15,7 @@ import {
 } from '../format';
 import { CloseIcon } from '../icons';
 import { LotsSparkline } from './LotsSparkline';
+import { ListedRates, PricingNote, Row } from './RateDetails';
 import styles from './Results.module.css';
 import { StatusBadge } from './StatusBadge';
 import type { ResultRow } from './useCarparkResults';
@@ -47,7 +47,7 @@ const BASIS_NOTE = {
   central: 'Central-area rate applies for part of this visit.',
   night: 'Night parking cap applies.',
   ura: 'Estimated from the rates URA publishes for this carpark.',
-  listed: 'Estimated from the rates listed on LTA OneMotoring.',
+  listed: 'Estimated from the rates listed for this carpark.',
 } as const;
 
 const AGENCY_LABEL = { LTA: 'Mall or development', URA: 'URA public carpark' } as const;
@@ -57,7 +57,7 @@ function describeCost(row: ResultRow, hours: number): { price: string; note: str
   const { cost } = row;
   if (cost.kind === 'priced') return { price: formatPrice(cost.cents), note: `Estimated · ${hours}h` };
   if (cost.kind === 'not-allowed') return { price: 'Not allowed', note: cost.reason };
-  if (row.source === 'lta' && row.rates) return { price: 'See rates', note: 'Listed in Details' };
+  if (row.source !== 'hdb' && row.rates) return { price: 'See rates', note: 'Listed in Details' };
   return { price: 'Not listed', note: 'No published rate' };
 }
 
@@ -195,7 +195,13 @@ export function ResultCard({
             )}
           </p>
           <p className={`${styles.sub} tabular`}>
-            {!row.lots ? 'Lots unavailable' : total !== null ? `lots free / ${total}` : 'lots free'}
+            {row.source === 'site'
+              ? 'Lots not published'
+              : !row.lots
+                ? 'Lots unavailable'
+                : total !== null
+                  ? `lots free / ${total}`
+                  : 'lots free'}
           </p>
           {trend && <TrendLine trend={trend} />}
           {updated && (
@@ -223,6 +229,7 @@ export function ResultCard({
       <ul className={styles.notes}>
         {row.source === 'hdb' && row.gantryHeight !== null && <li>Height limit {row.gantryHeight} m</li>}
         {origin && <li>{formatDistance(distanceMeters(origin, row))} from you</li>}
+        {row.source === 'site' && row.note && <li>{row.note}</li>}
         {caveats.length > 0 && <li className={styles.caveat}>Check pricing in Details</li>}
       </ul>
 
@@ -268,48 +275,21 @@ export function ResultCard({
             </>
           ) : (
             <>
-              <Row term="Kind" value={AGENCY_LABEL[row.agency]} />
-              {row.area && <Row term="Area" value={row.area} />}
+              {row.source === 'lta' && <Row term="Kind" value={AGENCY_LABEL[row.agency]} />}
+              {row.source === 'lta' && row.area && <Row term="Area" value={row.area} />}
               {recentRow}
-              {row.uraRates
-                ? row.uraRates.map((band) => (
-                    <Row
-                      key={`${band.start}-${band.end}-${describeBand(band)}`}
-                      term={`${formatMinuteOfDay(band.start)}–${formatMinuteOfDay(band.end)}`}
-                      value={describeBand(band)}
-                    />
-                  ))
-                : row.rates && (
-                    <>
-                      <Row term="Weekdays" value={row.rates.weekday} />
-                      {row.rates.weekdayEvening !== '-' && (
-                        <Row term="Weekday evenings" value={row.rates.weekdayEvening} />
-                      )}
-                      <Row term="Saturdays" value={row.rates.saturday} />
-                      <Row term="Sundays and holidays" value={row.rates.sunday} />
-                    </>
-                  )}
+              <ListedRates row={row} />
             </>
           )}
-          <Row term="Lots updated" value={updated ? formatSgWhen(updated, now) : 'Not available'} />
+          <Row
+            term="Lots updated"
+            value={
+              row.source === 'site' ? 'Not published' : updated ? formatSgWhen(updated, now) : 'Not available'
+            }
+          />
         </dl>
         <div className={styles.pricing}>
-          <p>
-            {row.source === 'hdb'
-              ? 'Price is an estimate based on standard HDB rates.'
-              : row.uraRates
-                ? 'Live lots from LTA DataMall. Rates from the URA Data Service.'
-                : row.rates
-                  ? 'Live lots from LTA DataMall. Rates as listed on LTA OneMotoring; carparks can change them without notice, so check the signs at the entrance.'
-                  : 'Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.'}
-          </p>
-          {row.source === 'lta' && !row.uraRates && row.rates && (
-            <p>
-              <a href={row.rates.pageUrl} target="_blank" rel="noopener noreferrer">
-                See rates on OneMotoring
-              </a>
-            </p>
-          )}
+          <PricingNote row={row} />
           {row.cost.kind === 'priced' && <p>{BASIS_NOTE[row.cost.basis]}</p>}
           {caveats.map((caveat) => (
             <p key={caveat} className={styles.caveat}>
@@ -353,15 +333,6 @@ function TrendLine({ trend }: { trend: Trend }) {
       </span>
       <span className="visually-hidden">{spoken}</span>
     </p>
-  );
-}
-
-function Row({ term, value }: { term: string; value: string }) {
-  return (
-    <div className={styles.row}>
-      <dt>{term}</dt>
-      <dd>{value}</dd>
-    </div>
   );
 }
 

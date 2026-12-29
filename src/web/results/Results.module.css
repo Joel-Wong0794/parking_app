@@ -96,7 +96,8 @@
 .badge[data-status='full'] {
   color: var(--status-full);
 }
-.badge[data-status='unknown'] {
+.badge[data-status='unknown'],
+.badge[data-status='no-live-count'] {
   color: var(--status-neutral);
 }
 

@@ -7,7 +7,7 @@ import {
   trendsResponseSchema,
 } from '../shared/api-schemas.js';
 import { createApp, type Providers } from './app.js';
-import { loadCarparks } from './carpark-data.js';
+import { loadCarparks, loadSiteCarparks } from './carpark-data.js';
 import { loadEnv } from './env.js';
 import { createFixtureProviders } from './providers/fixtures.js';
 import { ProviderError } from './providers/errors.js';
@@ -280,6 +280,32 @@ describe('GET /api/carparks with LTA DataMall carparks', () => {
     const app = appWith({ fetchOtherCarparks: undefined });
     const body = carparksResponseSchema.parse(await (await app.request(`/api/carparks?${AMK_HUB}`)).json());
     expect(body.carparks.every((c) => c.source === 'hdb')).toBe(true);
+  });
+});
+
+describe('GET /api/carparks with carparks that have no live count', () => {
+  const app = createApp({
+    store: createMemoryStore(),
+    carparks,
+    siteCarparks: loadSiteCarparks(),
+    providers: createFixtureProviders(),
+  });
+  const fetchNear = async (query: string) =>
+    carparksResponseSchema.parse(await (await app.request(`/api/carparks?${query}`)).json()).carparks;
+
+  it('lists the National Cancer Centre with its own rates and no lots', async () => {
+    const found = await fetchNear('lat=1.2812&lng=103.8378&radius=500');
+    expect(found[0]).toMatchObject({
+      id: 'SITE-nccs',
+      source: 'site',
+      lots: null,
+      rates: { saturday: 'Same as weekdays' },
+    });
+    expect(found.map((c) => c.distanceM)).toEqual(found.map((c) => c.distanceM).sort((a, b) => a - b));
+  });
+
+  it('leaves them out elsewhere', async () => {
+    expect((await fetchNear(AMK_HUB)).some((c) => c.source === 'site')).toBe(false);
   });
 });
 

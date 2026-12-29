@@ -14,6 +14,25 @@ async function expectNoSeriousA11yViolations(page: Page) {
 /** Phones open on the map; most tests read the list. */
 const openList = (page: Page) => page.getByRole('button', { name: 'List', exact: true }).click();
 
+test('a hospital carpark with no live count leads its own search and shows a price', async ({ page }) => {
+  await page.goto('/?to=National+Cancer+Centre+Singapore&lat=1.2812&lng=103.8378&h=2&start=2026-12-07T10:00');
+  await openList(page);
+  const nccs = page.getByRole('article', { name: 'National Cancer Centre Singapore' });
+  await expect(nccs).toContainText('At your destination');
+  await expect(nccs).toContainText('No live count');
+  await expect(nccs).toContainText('S$4.80');
+  // Its neighbour is in the main list too, not folded away under "Unavailable".
+  await expect(page.getByRole('article', { name: 'National Heart Centre Singapore' })).toBeVisible();
+  // Carpark G is staff only on a Monday morning.
+  await page.getByText(/^Unavailable \(/).click();
+  await expect(page.getByRole('article', { name: 'SGH Carpark G' })).toContainText(
+    'No public entry at this time',
+  );
+  await nccs.getByRole('button', { name: 'Details' }).click();
+  await expect(nccs.getByRole('link', { name: "See rates on the operator's page" })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+});
+
 test('first visit opens the map, and the list shows the intro, without asking for location', async ({
   page,
 }) => {
