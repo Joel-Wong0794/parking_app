@@ -71,7 +71,8 @@ export function useCarparkResults(state: SearchState, area: MapArea | null) {
       : shown.carparks;
     return carparks.map((carpark) => ({
       ...carpark,
-      status: carpark.source === 'site' ? 'no-live-count' : getStatus(carpark.lots, now),
+      // Every HDB carpark should have a count; any other carpark without one has no feed.
+      status: carpark.source !== 'hdb' && !carpark.lots ? 'no-live-count' : getStatus(carpark.lots, now),
       available: carpark.lots?.available ?? null,
       total: carpark.lots?.total ?? null,
       cost:

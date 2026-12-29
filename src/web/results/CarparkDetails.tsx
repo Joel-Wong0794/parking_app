@@ -83,13 +83,18 @@ export function CarparkDetails({ row, hours, history, onShowOnMap }: Props) {
             {row.source === 'lta' && <Row term="Kind" value={AGENCY_LABEL[row.agency]} />}
             {row.source === 'lta' && row.area && <Row term="Area" value={row.area} />}
             {recentRow}
+            {row.source === 'lta' && row.carLots && <Row term="Total car lots" value={String(row.carLots)} />}
             <ListedRates row={row} />
           </>
         )}
         <Row
           term="Lots updated"
           value={
-            row.source === 'site' ? 'Not published' : updated ? formatSgWhen(updated, now) : 'Not available'
+            row.status === 'no-live-count'
+              ? 'Not published'
+              : updated
+                ? formatSgWhen(updated, now)
+                : 'Not available'
           }
         />
       </dl>

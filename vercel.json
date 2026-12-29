@@ -3,7 +3,7 @@
   "regions": ["sin1"],
   "functions": {
     "api/index.ts": {
-      "includeFiles": "data/{carparks,ura-rates,mall-rates,site-carparks}.json"
+      "includeFiles": "data/{carparks,ura-rates,ura-carparks,mall-rates,site-carparks}.json"
     }
   },
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }]

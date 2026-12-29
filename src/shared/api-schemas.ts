@@ -3,7 +3,7 @@
  * tests validate responses against them; the web app uses the inferred types. Change the API here first.
  */
 import { z } from 'zod';
-import type { CarparkInfo, Lots, OtherCarpark, SiteCarpark } from './domain/carpark.js';
+import type { CarparkInfo, Lots, OtherCarpark, SiteCarpark, UraCarpark } from './domain/carpark.js';
 import { SINGAPORE_BOUNDS } from './domain/geo.js';
 import { MAX_TREND_IDS } from './domain/lot-trend.js';
 import type { MallRates } from './domain/mall-rates.js';
@@ -102,6 +102,14 @@ const rateListingSchema = z.object({
 
 export const mallRatesSchema = rateListingSchema.extend({ name: z.string() });
 
+export const uraCarparkSchema = z.object({
+  id: z.string().startsWith('URA-'),
+  name: z.string(),
+  lat: z.number(),
+  lng: z.number(),
+  carLots: z.number().int().nullable(),
+});
+
 export const siteCarparkSchema = z.object({
   id: z.string().regex(/^SITE-[a-z0-9-]+$/),
   name: z.string(),
@@ -117,11 +125,14 @@ export const siteCarparkSchema = z.object({
 /**
  * A mall, development or URA carpark from LTA DataMall: a live count without a total. `uraRates` holds a
  * URA carpark's car rates from the URA Data Service; null for malls and for URA carparks URA lists none
- * for. `rates` is its LTA OneMotoring listing, or null when OneMotoring has none matching its name.
+ * for. A URA carpark DataMall does not count comes from URA's own list, with null `lots`. `carLots` is
+ * URA's total of car lots; null for malls. `rates` is its LTA OneMotoring listing, or null when OneMotoring has none matching its name.
  */
 export const otherCarparkResultSchema = otherCarparkSchema.extend({
   source: z.literal('lta'),
   distanceM,
+  lots: lotsSchema.nullable(),
+  carLots: z.number().int().nullable(),
   uraRates: z.array(uraRateBandSchema).nullable(),
   rates: mallRatesSchema.nullable(),
 });
@@ -182,4 +193,5 @@ export const lotsFits: z.ZodType<Lots> = lotsSchema;
 export const otherCarparkFits: z.ZodType<OtherCarpark> = otherCarparkSchema;
 export const uraRateBandFits: z.ZodType<UraRateBand> = uraRateBandSchema;
 export const mallRatesFits: z.ZodType<MallRates> = mallRatesSchema;
+export const uraCarparkFits: z.ZodType<UraCarpark> = uraCarparkSchema;
 export const siteCarparkFits: z.ZodType<SiteCarpark> = siteCarparkSchema;

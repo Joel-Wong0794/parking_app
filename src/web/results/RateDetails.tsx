@@ -55,7 +55,13 @@ export function PricingNote({ row }: { row: ResultRow }) {
       </>
     );
   }
-  if (row.uraRates) return <p>Live lots from LTA DataMall. Rates from the URA Data Service.</p>;
+  if (row.uraRates) {
+    return (
+      <p>
+        {row.lots ? 'Live lots from LTA DataMall' : 'No live lot count'}. Rates from the URA Data Service.
+      </p>
+    );
+  }
   if (!row.rates) {
     return (
       <p>Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.</p>

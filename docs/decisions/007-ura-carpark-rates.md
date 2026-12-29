@@ -13,6 +13,11 @@ file is accurate in practice, keeps requests fast, and means the deployed app ne
 URA to be up. Rates join to DataMall carparks by code and are priced in 30-minute blocks with caps
 (`docs/rules.md`). The map credits URA.
 
+**Update, 2026-12-29.** The same URA response gives each carpark's name, location and total lots, which
+the script used to drop. That hid the 567 or so carparks DataMall does not count. `npm run data:ura-rates`
+now also records them into `data/ura-carparks.json`, and they show with the status "No live count"
+(decision 010).
+
 **Consequences.** One more data file to refresh by hand when URA changes rates; `recordedAt` in the file
 says when it was last done. `URA_ACCESS_KEY` is only needed on the machine that records. Mall rates
 remain out of scope: their only current source is OneMotoring, which needs LTA's written permission

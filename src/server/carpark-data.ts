@@ -5,9 +5,10 @@ import {
   carparkInfoSchema,
   mallRatesSchema,
   siteCarparkSchema,
+  uraCarparkSchema,
   uraRateBandSchema,
 } from '../shared/api-schemas.js';
-import type { CarparkInfo, SiteCarpark } from '../shared/domain/carpark.js';
+import type { CarparkInfo, SiteCarpark, UraCarpark } from '../shared/domain/carpark.js';
 import type { MallRates } from '../shared/domain/mall-rates.js';
 import type { UraRateBand } from '../shared/domain/ura-rates.js';
 
@@ -28,6 +29,13 @@ export function loadUraRates(
   path = join(process.cwd(), 'data', 'ura-rates.json'),
 ): Record<string, UraRateBand[]> {
   return uraFileSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).carparks;
+}
+
+const uraCarparksFileSchema = z.object({ carparks: z.array(uraCarparkSchema) });
+
+/** Loads URA's own list of its carparks, recorded with the rates (bundled like carparks.json). */
+export function loadUraCarparks(path = join(process.cwd(), 'data', 'ura-carparks.json')): UraCarpark[] {
+  return uraCarparksFileSchema.parse(JSON.parse(readFileSync(path, 'utf8'))).carparks;
 }
 
 const ratesFileSchema = z.object({ carparks: z.array(mallRatesSchema) });

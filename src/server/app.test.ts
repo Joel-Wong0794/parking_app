@@ -309,6 +309,53 @@ describe('GET /api/carparks with carparks that have no live count', () => {
   });
 });
 
+describe('GET /api/carparks with URA carparks from the recorded list', () => {
+  const band = { start: 0, end: 0, weekday: { cents: 60, perMinutes: 30 }, saturday: null, sunday: null };
+  const listed = (id: string) => ({ id, name: 'ALIWAL ST', lat: 1.3693, lng: 103.8484, carLots: 69 });
+  const inFeed: OtherCarpark = {
+    id: 'URA-A0004',
+    name: 'ALIWAL ST',
+    area: '',
+    agency: 'URA',
+    lat: 1.3693,
+    lng: 103.8484,
+    lots: { available: 7, total: null, updatedAt: '2026-12-06T14:00:00' },
+  };
+  const fetchUra = async (fetchOtherCarparks: Providers['fetchOtherCarparks']) => {
+    const app = createApp({
+      store: createMemoryStore(),
+      carparks,
+      uraRates: { A0004: [band], A0005: [band] },
+      uraCarparks: [listed('URA-A0004'), listed('URA-A0005')],
+      providers: { ...createFixtureProviders(), fetchOtherCarparks },
+    });
+    const body = carparksResponseSchema.parse(await (await app.request(`/api/carparks?${AMK_HUB}`)).json());
+    return body.carparks.filter((c) => c.id.startsWith('URA-')).sort((a, b) => a.id.localeCompare(b.id));
+  };
+
+  it('adds the ones DataMall does not count, and never lists one twice', async () => {
+    const found = await fetchUra(async () => [inFeed]);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatchObject({
+      id: 'URA-A0004',
+      lots: { available: 7 },
+      uraRates: [band],
+      carLots: 69,
+    });
+    expect(found[1]).toMatchObject({
+      id: 'URA-A0005',
+      source: 'lta',
+      lots: null,
+      uraRates: [band],
+      carLots: 69,
+    });
+  });
+
+  it('still lists them all, without counts, when DataMall is not set up', async () => {
+    expect((await fetchUra(undefined)).map((c) => c.lots)).toEqual([null, null]);
+  });
+});
+
 describe('GET /api/geocode', () => {
   it('finds fixture places', async () => {
     const response = await appWith().request('/api/geocode?q=ang%20mo');

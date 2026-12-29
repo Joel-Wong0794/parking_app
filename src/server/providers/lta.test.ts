@@ -72,6 +72,18 @@ describe('parseLtaCarparks', () => {
     expect(carparks.map((c) => [c.id, c.lots.available])).toEqual([['LTA-1', 10]]);
   });
 
+  it('repairs the broken long names of URA carparks', () => {
+    const record = {
+      CarParkID: 'A0024',
+      Development: 'ADAM RD FOOD CENTRE OF F ST',
+      Location: '1.3244 103.8141',
+      AvailableLots: 5,
+      LotType: 'C',
+      Agency: 'URA',
+    };
+    expect(parseLtaCarparks([record], '2026-12-29T10:00:00')[0]!.name).toBe('ADAM RD FOOD CENTRE OFF ST');
+  });
+
   it('trims stray spaces in names and areas', () => {
     const [carpark] = parseLtaCarparks(
       [record({ Development: '  Suntec City ', Area: ' Marina ' })],

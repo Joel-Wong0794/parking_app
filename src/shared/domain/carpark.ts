@@ -52,6 +52,17 @@ export type OtherCarpark = {
   lots: Lots;
 };
 
+/** A URA public carpark from the URA Data Service, recorded by scripts/build-ura-rates.ts. */
+export type UraCarpark = {
+  /** "URA-" plus URA's code: the id LTA DataMall gives the same carpark when it counts it. */
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  /** All car lots, free or taken; null when URA gives none. */
+  carLots: number | null;
+};
+
 /**
  * A carpark no live feed covers, such as a hospital's. Location and rates are recorded by hand in
  * data/site-carparks.json from the operator's own page.

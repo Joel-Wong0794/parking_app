@@ -13,7 +13,7 @@ Code: `src/shared/domain/status.ts` · Test: `status.test.ts`
 | Almost full | 1–4 lots free, or under 5% of total     |
 | Plenty      | 20+ lots free and at least 20% of total |
 | Limited     | Anything else                           |
-| No live count | No feed covers the carpark (`data/site-carparks.json`) |
+| No live count | No feed covers the carpark (`data/site-carparks.json`, or a URA carpark DataMall does not count) |
 
 Without a published total (LTA DataMall carparks: malls, developments, URA), the status comes from the
 count alone: 0 Full, 1–4 Almost full, 5–19 Limited, 20+ Plenty. These carparks have no fill bar.
@@ -67,7 +67,8 @@ Code: `src/server/providers/lta.ts` · Test: `lta.test.ts`
   keeps the first record.
 - Counts have no time of their own; `updatedAt` is the fetch time.
 - If LTA DataMall fails but data.gov.sg works, HDB stays live and LTA carparks keep their last counts,
-  which turn Unknown after 60 minutes. Without `LTA_ACCOUNT_KEY`, only HDB carparks are listed.
+  which turn Unknown after 60 minutes. Without `LTA_ACCOUNT_KEY`, there are no
+  malls, and URA carparks show "No live count".
 
 ## Estimated cost
 
@@ -88,11 +89,17 @@ Code: `src/shared/domain/pricing.ts`, rates in `tariffs.ts` · Test: `pricing.te
 
 ## URA carpark rates
 
-Code: `src/shared/domain/ura-rates.ts`, data in `data/ura-rates.json` · Test: `ura-rates.test.ts`
+Code: `src/shared/domain/ura-rates.ts`, data in `data/ura-rates.json` and `data/ura-carparks.json` ·
+Test: `ura-rates.test.ts`, `ura.test.ts`, `app.test.ts`
 
 - Rates come from the URA Data Service ("Car Park List and Rates"), recorded with
   `npm run data:ura-rates`. They join to DataMall URA carparks by code: URA's `ppCode` is DataMall's
   `CarParkID` (all 90 URA carparks in the feed matched on 6 Dec 2026).
+- DataMall counts only about 90 of URA's 657 carparks. The rest come from URA's own list
+  (`data/ura-carparks.json`) with their name, location and total lots, and show "No live count". When
+  DataMall does count one, its live entry is used instead, so no carpark is listed twice.
+- A carpark with several map points, such as a long street, is placed at the first one. One without a
+  point is left out.
 - URA lists car rates as time bands, each with a weekday, Saturday and Sunday/public-holiday price per
   N minutes. "$0.00 per 0 mins" is free.
 - The visit is split into 30-minute blocks (the last partial block is charged in full). Each block is
