@@ -3,7 +3,7 @@
  * tests validate responses against them; the web app uses the inferred types. Change the API here first.
  */
 import { z } from 'zod';
-import type { CarparkInfo, Lots, OtherCarpark } from './domain/carpark.js';
+import type { CarparkInfo, Lots, OtherCarpark, SiteCarpark } from './domain/carpark.js';
 import { SINGAPORE_BOUNDS } from './domain/geo.js';
 import { MAX_TREND_IDS } from './domain/lot-trend.js';
 import type { MallRates } from './domain/mall-rates.js';
@@ -92,13 +92,26 @@ export const uraRateBandSchema = z.object({
   sunday: uraChargeSchema.nullable(),
 });
 
-export const mallRatesSchema = z.object({
-  name: z.string(),
+const rateListingSchema = z.object({
   pageUrl: z.string(),
   weekday: z.string(),
   weekdayEvening: z.string(),
   saturday: z.string(),
   sunday: z.string(),
+});
+
+export const mallRatesSchema = rateListingSchema.extend({ name: z.string() });
+
+export const siteCarparkSchema = z.object({
+  id: z.string().regex(/^SITE-[a-z0-9-]+$/),
+  name: z.string(),
+  lat: z.number(),
+  lng: z.number(),
+  locationSource: z.string(),
+  rates: rateListingSchema,
+  ratesFrom: z.string(),
+  checkedOn: z.iso.date(),
+  note: z.string().nullable(),
 });
 
 /**
@@ -113,9 +126,17 @@ export const otherCarparkResultSchema = otherCarparkSchema.extend({
   rates: mallRatesSchema.nullable(),
 });
 
+/** A carpark no live feed covers: its rates are known, its lots never are. */
+export const siteCarparkResultSchema = siteCarparkSchema.extend({
+  source: z.literal('site'),
+  distanceM,
+  lots: z.null(),
+});
+
 export const carparkResultSchema = z.discriminatedUnion('source', [
   hdbCarparkResultSchema,
   otherCarparkResultSchema,
+  siteCarparkResultSchema,
 ]);
 
 export const carparksResponseSchema = z.object({
@@ -161,3 +182,4 @@ export const lotsFits: z.ZodType<Lots> = lotsSchema;
 export const otherCarparkFits: z.ZodType<OtherCarpark> = otherCarparkSchema;
 export const uraRateBandFits: z.ZodType<UraRateBand> = uraRateBandSchema;
 export const mallRatesFits: z.ZodType<MallRates> = mallRatesSchema;
+export const siteCarparkFits: z.ZodType<SiteCarpark> = siteCarparkSchema;

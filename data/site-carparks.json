@@ -1,0 +1,72 @@
+{
+  "carparks": [
+    {
+      "id": "SITE-nccs",
+      "name": "National Cancer Centre Singapore",
+      "lat": 1.281168,
+      "lng": 103.837825,
+      "locationSource": "OneMap",
+      "ratesFrom": "National Cancer Centre Singapore",
+      "checkedOn": "2026-12-29",
+      "note": null,
+      "rates": {
+        "pageUrl": "https://www.nccs.com.sg/clinic-visit/planning-for-your-visit/getting-to-nccs",
+        "weekday": "7.00am-9.59pm: $0.04 per min, $2.40 per hr; 10.00pm-6.59am: $2.18 per entry",
+        "weekdayEvening": "-",
+        "saturday": "Same as weekdays",
+        "sunday": "7.00am-9.59pm: $0.02 per min, $1.20 per hr; 10.00pm-6.59am: $2.18 per entry"
+      }
+    },
+    {
+      "id": "SITE-nhcs",
+      "name": "National Heart Centre Singapore",
+      "lat": 1.278581,
+      "lng": 103.836119,
+      "locationSource": "OneMap",
+      "ratesFrom": "Singapore General Hospital",
+      "checkedOn": "2026-12-29",
+      "note": null,
+      "rates": {
+        "pageUrl": "https://www.sgh.com.sg/patient-services/visiting-information/getting-to-sgh/carpark-and-fee",
+        "weekday": "7.00am-9.59pm: $0.04 per min, $2.40 per hr; 10.00pm-6.59am: $2.18 per entry",
+        "weekdayEvening": "-",
+        "saturday": "Same as weekdays",
+        "sunday": "7.00am-9.59pm: $0.02 per min, $1.20 per hr; 10.00pm-6.59am: $2.18 per entry"
+      }
+    },
+    {
+      "id": "SITE-sgh-g",
+      "name": "SGH Carpark G",
+      "lat": 1.282265,
+      "lng": 103.834952,
+      "locationSource": "OpenStreetMap",
+      "ratesFrom": "Singapore General Hospital",
+      "checkedOn": "2026-12-29",
+      "note": "Staff only on weekdays until 5.30pm.",
+      "rates": {
+        "pageUrl": "https://www.sgh.com.sg/patient-services/visiting-information/getting-to-sgh/carpark-and-fee",
+        "weekday": "7.00am-5.29pm: No Entry (Staff parking only)",
+        "weekdayEvening": "5.30pm-9.59pm: $2.21 per hr; 10.00pm-6.59am: $2.18 per entry",
+        "saturday": "7.00am-9.59pm: $2.21 per hr; 10.00pm-6.59am: $2.18 per entry",
+        "sunday": "7.00am-9.59pm: $1.11 per hr; 10.00pm-6.59am: $2.18 per entry"
+      }
+    },
+    {
+      "id": "SITE-sgh-h",
+      "name": "SGH Carpark H (open-air)",
+      "lat": 1.280049,
+      "lng": 103.831692,
+      "locationSource": "OpenStreetMap",
+      "ratesFrom": "Singapore General Hospital",
+      "checkedOn": "2026-12-29",
+      "note": "Few spaces. The multi-storey carpark next to it has been closed to cars since 1 July 2026.",
+      "rates": {
+        "pageUrl": "https://www.sgh.com.sg/patient-services/visiting-information/getting-to-sgh/carpark-and-fee",
+        "weekday": "7.00am-9.59pm: $0.04 per min, $2.40 per hr; 10.00pm-6.59am: $2.18 per entry",
+        "weekdayEvening": "-",
+        "saturday": "Same as weekdays",
+        "sunday": "7.00am-6.59pm: $0.02 per min, $1.20 per hr; 10.00pm-6.59am: $2.18 per entry"
+      }
+    }
+  ]
+}

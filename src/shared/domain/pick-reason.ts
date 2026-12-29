@@ -1,6 +1,6 @@
 import { walkMinutes } from './geo.js';
 import { formatPrice } from './money.js';
-import { isRunningOut, isUsable, spaceGroup, type Rankable } from './ranking.js';
+import { isRunningOut, isUsable, mayBeFull, spaceGroup, type Rankable } from './ranking.js';
 
 const walk = (row: Rankable) => walkMinutes(row.distanceM);
 const centsOf = (row: Rankable) => (row.cost.kind === 'priced' ? row.cost.cents : null);
@@ -15,6 +15,7 @@ function nearestProblem(pick: Rankable, all: readonly Rankable[]): string | null
   );
   if (!nearest || walk(nearest) >= walk(pick)) return null;
   if (nearest.status === 'full') return 'Nearest is full.';
+  if (nearest.status === 'no-live-count') return 'Nearest has no live count.';
   if (nearest.status === 'almost-full') return `Nearest has only ${lots(nearest.available ?? 0)}.`;
   return isRunningOut(nearest) ? 'Nearest is running out.' : null;
 }
@@ -29,15 +30,14 @@ export function describePick(pick: Rankable, all: readonly Rankable[], checkSpac
       ? 'Most lots free nearby, but running out.'
       : `Most lots free nearby, but only ${pick.available ?? 0} left.`;
   }
+  if (spaceGroup(pick, checkSpace) === 'uncounted') return 'No live count, so it may be full.';
   const cents = centsOf(pick);
   if (cents === null) return checkSpace ? "Has space, but the price isn't known." : "The price isn't known.";
   const problem = checkSpace ? nearestProblem(pick, all) : null;
   if (problem) return problem;
 
   // The nearest may have no known price, so "nearest" and "cheapest" look at different carparks.
-  const rivals = all.filter(
-    (row) => row === pick || (isUsable(row) && spaceGroup(row, checkSpace) !== 'doubt'),
-  );
+  const rivals = all.filter((row) => row === pick || (isUsable(row) && !mayBeFull(row, checkSpace)));
   const allPriced = rivals.every((row) => centsOf(row) !== null);
   const lowest = Math.min(...rivals.map((row) => centsOf(row) ?? Infinity));
   const withSpace = checkSpace ? ' with space' : '';
@@ -62,6 +62,7 @@ export function describeBackup(row: Rankable, first: Rankable, checkSpace: boole
   if (row.status === 'unknown') return 'No current lot count.';
 
   const comparison = compareWith(row, first);
+  if (checkSpace && row.status === 'no-live-count') return `No live count. ${comparison}`;
   return checkSpace && isRunningOut(row) ? `Running out. ${comparison}` : comparison;
 }
 

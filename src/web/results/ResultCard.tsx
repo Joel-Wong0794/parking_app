@@ -127,7 +127,13 @@ export function ResultCard({
             )}
           </p>
           <p className={`${styles.sub} tabular`}>
-            {!row.lots ? 'Lots unavailable' : total !== null ? `lots free / ${total}` : 'lots free'}
+            {row.source === 'site'
+              ? 'Lots not published'
+              : !row.lots
+                ? 'Lots unavailable'
+                : total !== null
+                  ? `lots free / ${total}`
+                  : 'lots free'}
           </p>
           {trend && <TrendLine trend={trend} />}
           {updated && (
@@ -155,6 +161,7 @@ export function ResultCard({
       <ul className={styles.notes}>
         {row.source === 'hdb' && row.gantryHeight !== null && <li>Height limit {row.gantryHeight} m</li>}
         {origin && <li>{formatDistance(distanceMeters(origin, row))} from you</li>}
+        {row.source === 'site' && row.note && <li>{row.note}</li>}
         {caveats.length > 0 && <li className={styles.caveat}>Check pricing in Details</li>}
       </ul>
 

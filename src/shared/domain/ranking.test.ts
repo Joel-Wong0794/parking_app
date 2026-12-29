@@ -69,6 +69,18 @@ describe('rankCarparks', () => {
     expect(ids(best(items).main)).toEqual(['clear', 'unpriced-near', 'unpriced-far', 'doubt-4', 'doubt-2']);
   });
 
+  it('puts a nearer carpark with no live count after known space and before space in doubt', () => {
+    const items = [
+      item('doubt', { status: 'almost-full', available: 4 }),
+      item('site', { status: 'no-live-count', available: null, total: null, distanceM: 10 }),
+      item('unpriced', { cost: { kind: 'unlisted' } }),
+      item('clear', { distanceM: 900 }),
+    ];
+    expect(ids(best(items).main)).toEqual(['clear', 'unpriced', 'site', 'doubt']);
+    // For a later visit nobody's count matters, so price and walk decide.
+    expect(ids(best(items, null, false).main)[0]).toBe('site');
+  });
+
   it('skips the space test for a scheduled start', () => {
     const items = [item('space'), item('nearer', { distanceM: 100, status: 'almost-full', available: 3 })];
     expect(ids(best(items, null, false).main)).toEqual(['nearer', 'space']);
@@ -152,6 +164,18 @@ describe('rankCarparks', () => {
     expect(ids(result.main)).toEqual(['free']);
     expect(result.filteredOut).toBe(2);
     expect(rankCarparks(items, 'closest', defaults).filteredOut).toBe(0);
+  });
+
+  it('keeps carparks without a live count in the main list, but last for most space', () => {
+    const items = [
+      item('site', { status: 'no-live-count', available: null, total: null, distanceM: 10 }),
+      item('old-count', { status: 'unknown' }),
+      item('counted', { distanceM: 300 }),
+    ];
+    const closest = rankCarparks(items, 'closest', { ...defaults, hideFull: true });
+    expect(ids(closest.main)).toEqual(['site', 'counted']);
+    expect(ids(closest.unavailable)).toEqual(['old-count']);
+    expect(ids(rankCarparks(items, 'most-space', defaults).main)).toEqual(['counted', 'site']);
   });
 
   it('sorts by distance for closest', () => {

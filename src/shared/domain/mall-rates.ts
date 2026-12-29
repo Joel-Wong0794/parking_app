@@ -1,18 +1,20 @@
 import { toSgLocal } from './sg-time.js';
 
-/**
- * One carpark's rates as LTA OneMotoring lists them, recorded by scripts/build-mall-rates.ts. Each field
- * is OneMotoring's own text, e.g. "7.00am-4.59pm: $2.40 for 1st hr; $1.40 for sub. 30min".
- */
-export type MallRates = {
-  /** OneMotoring's carpark name, e.g. "Suntec City". */
-  name: string;
-  /** The OneMotoring page that lists this carpark. */
+/** A carpark's rates as its publisher words them, e.g. "7.00am-4.59pm: $2.40 for 1st hr; $1.40 for sub. 30min". */
+export type RateListing = {
+  /** The page that lists these rates. */
   pageUrl: string;
   weekday: string;
+  /** "-" when `weekday` covers the evening too. */
   weekdayEvening: string;
   saturday: string;
   sunday: string;
+};
+
+/** One carpark's rates as LTA OneMotoring lists them, recorded by scripts/build-mall-rates.ts. */
+export type MallRates = RateListing & {
+  /** OneMotoring's carpark name, e.g. "Suntec City". */
+  name: string;
 };
 
 /**
@@ -82,9 +84,11 @@ function parseSegments(text: string): Segment[] | null {
     .replace(/^\s*(?:daily|all day)\s*:?\s*/i, '')
     // "6.00am to 5.59pm" is a range like "6.00am-5.59pm".
     .replace(/([ap]m)\s+to\s+(?=\d)/gi, '$1-')
-    // "…per entry. 6.00pm-11.59pm: …", "$1.55 for 1st hr, $0.40 for …", "… and $2.00 for …" and
+    // "…per entry. 6.00pm-11.59pm: …", "…per hr. 10pm-6.59am: …", "$1.55 for 1st hr, $0.40 for …", "… and $2.00 for …" and
     // "$1.70 for 1st hr. $0.85 for sub ½ hr" are new parts.
-    .split(/;|\.\s*(?=\d{1,2}[.:]\d{2}\s*[ap]m)|\.\s+(?=\$)|,\s*(?=\$)|\s+and\s+(?=\$)/i);
+    .split(
+      /;|\.\s*(?=\d{1,2}[.:]\d{2}\s*[ap]m)|\.\s+(?=\d{1,2}\s*[ap]m)|\.\s+(?=\$)|,\s*(?=\$)|\s+and\s+(?=\$)/i,
+    );
   for (const raw of pieces) {
     const piece = raw.trim().replace(/\.$/, '');
     if (!piece) continue;
@@ -110,7 +114,10 @@ function parseSegments(text: string): Segment[] | null {
 const MONEY = String.raw`\$(\d+(?:\.\d{1,2})?)`;
 const money = (value: string | undefined) => Math.round(Number(value) * 100);
 
-const RULES: { pattern: RegExp; cents: (match: RegExpExecArray, minutes: number) => number }[] = [
+/** Hourly prices are published per minute rounded to a tenth of a cent, so 60 minutes can be off by this much. */
+const PER_MINUTE_ROUNDING_CENTS = 3;
+
+const RULES: { pattern: RegExp; cents: (match: RegExpExecArray, minutes: number) => number | null }[] = [
   { pattern: /^free$/, cents: () => 0 },
   { pattern: new RegExp(`^${MONEY} per entry$`), cents: (m) => money(m[1]) },
   {
@@ -122,6 +129,16 @@ const RULES: { pattern: RegExp; cents: (match: RegExpExecArray, minutes: number)
     cents: (m, min) => money(m[1]) * Math.ceil(min / Number(m[2])),
   },
   { pattern: new RegExp(`^${MONEY} ?/ ?min$`), cents: (m, min) => Math.round(money(m[1]) * min) },
+  {
+    // "$0.036 per min, $2.18 per hr" is one price said twice, charged by the minute. The hourly figure is
+    // the exact one. If the two disagree, one is a typo, so there is no estimate.
+    pattern: new RegExp(String.raw`^\$(\d+(?:\.\d{1,3})?) ?/ ?min; ${MONEY} per (?:hr|hour)$`),
+    cents: (m, min) => {
+      const hourly = money(m[2]);
+      if (Math.abs(Number(m[1]) * 100 * 60 - hourly) > PER_MINUTE_ROUNDING_CENTS) return null;
+      return Math.round((hourly * min) / 60);
+    },
+  },
   {
     // "$2.60 for 1st 2 hrs; $0.65 for sub. 15min", "$3 for 1st hr; $1.30 per 30 min"
     pattern: new RegExp(
@@ -200,8 +217,16 @@ export function priceRule(rule: string, minutes: number): number | null {
 
 const SAME_AS = /^same as (weekdays?|saturdays?)\.?$/i;
 
+type DayType = 'weekday' | 'saturday' | 'sunday';
+
+/** Sundays and public holidays share one price list. */
+function dayTypeOf(local: { dayOfWeek: number; date: string }, publicHolidays: readonly string[]): DayType {
+  if (local.dayOfWeek === 0 || publicHolidays.includes(local.date)) return 'sunday';
+  return local.dayOfWeek === 6 ? 'saturday' : 'weekday';
+}
+
 /** The cells that apply on a day type, with "Same as weekdays" and "Same as Saturday" followed. */
-function cellsFor(rates: MallRates, day: 'weekday' | 'saturday' | 'sunday'): string[] | null {
+function cellsFor(rates: RateListing, day: DayType): string[] | null {
   const weekday = () => {
     const evening = rates.weekdayEvening.trim();
     return evening && evening !== '-' && !SAME_AS.test(evening) ? [rates.weekday, evening] : [rates.weekday];
@@ -217,25 +242,31 @@ function cellsFor(rates: MallRates, day: 'weekday' | 'saturday' | 'sunday'): str
   return null;
 }
 
+/** True when the listing says "No Entry" at the time the visit starts, e.g. staff-only hours. */
+export function isEntryBarred(rates: RateListing, start: Date, publicHolidays: readonly string[]): boolean {
+  const local = toSgLocal(start);
+  const cells = cellsFor(rates, dayTypeOf(local, publicHolidays)) ?? [];
+  return cells
+    .flatMap((cell) => parseSegments(cell) ?? [])
+    .some(({ window, rule }) => {
+      const length = (window.end - window.start + 1440) % 1440 || 1440;
+      return /^no entry\b/i.test(rule) && (local.minuteOfDay - window.start + 1440) % 1440 < length;
+    });
+}
+
 /**
- * Estimates a visit's charge in cents from OneMotoring's text. Gives a figure only when the whole visit
+ * Estimates a visit's charge in cents from the listed text. Gives a figure only when the whole visit
  * falls in one listed time band whose rule is in a recognised form; otherwise null, and the card shows
  * the listed text instead.
  */
 export function estimateMallCost(
-  rates: MallRates,
+  rates: RateListing,
   start: Date,
   hours: number,
   publicHolidays: readonly string[],
 ): number | null {
   const local = toSgLocal(start);
-  const day =
-    local.dayOfWeek === 0 || publicHolidays.includes(local.date)
-      ? 'sunday'
-      : local.dayOfWeek === 6
-        ? 'saturday'
-        : 'weekday';
-  const cells = cellsFor(rates, day);
+  const cells = cellsFor(rates, dayTypeOf(local, publicHolidays));
   if (!cells) return null;
 
   const minutes = Math.round(hours * 60);

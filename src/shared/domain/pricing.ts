@@ -4,7 +4,8 @@ import { toSgLocal } from './sg-time.js';
 import { TARIFFS, type Tariffs } from './tariffs.js';
 
 /**
- * 'ura': from a URA carpark's own published rates. 'listed': from a carpark's rates on LTA OneMotoring.
+ * 'ura': from a URA carpark's own published rates. 'listed': from a carpark's rates on LTA OneMotoring or
+ * on its operator's own page.
  * Neither uses the HDB tariff.
  */
 export type CostBasis = 'free' | 'standard' | 'central' | 'night' | 'ura' | 'listed';

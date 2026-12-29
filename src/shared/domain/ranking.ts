@@ -34,7 +34,8 @@ export type Rankable = {
   nightParking: boolean;
 };
 
-export type SpaceGroup = 'clear' | 'unpriced' | 'doubt';
+/** 'uncounted': no feed covers the carpark, so it may or may not have space. */
+export type SpaceGroup = 'clear' | 'unpriced' | 'uncounted' | 'doubt';
 
 export type Ranked<T> = {
   main: T[];
@@ -63,7 +64,14 @@ export function isRunningOut({ available, total, lotsBefore }: Rankable): boolea
 export function spaceGroup(item: Rankable, checkSpace: boolean): SpaceGroup {
   if (checkSpace && (item.status === 'almost-full' || item.status === 'full' || isRunningOut(item)))
     return 'doubt';
+  if (checkSpace && item.status === 'no-live-count') return 'uncounted';
   return item.cost.kind === 'priced' ? 'clear' : 'unpriced';
+}
+
+/** True when nothing shows it has space now: almost full, running out, or never counted. */
+export function mayBeFull(item: Rankable, checkSpace: boolean): boolean {
+  const group = spaceGroup(item, checkSpace);
+  return group === 'doubt' || group === 'uncounted';
 }
 
 /** Not full, not unknown, and allowed for this visit. */
@@ -88,10 +96,11 @@ const chain =
 const weightedCost = (item: Rankable) =>
   costOf(item) + (item.distanceM / WALK_METERS_PER_MINUTE) * WALK_CENTS_PER_MINUTE;
 
-const GROUP_ORDER: Record<SpaceGroup, number> = { clear: 0, unpriced: 1, doubt: 2 };
+const GROUP_ORDER: Record<SpaceGroup, number> = { clear: 0, unpriced: 1, uncounted: 2, doubt: 3 };
 const WITHIN_GROUP: Record<SpaceGroup, Compare<Rankable>> = {
   clear: chain((a, b) => weightedCost(a) - weightedCost(b), bySpace, byDistance),
   unpriced: byDistance,
+  uncounted: byDistance,
   doubt: chain(bySpace, byDistance),
 };
 
@@ -112,6 +121,8 @@ const COMPARATORS: Record<Exclude<SortKey, 'best-value'>, Compare<Rankable>> = {
 /**
  * Splits carparks into the main list and a collapsed "Unavailable" group, then sorts the main list.
  * Unavailable = no current lot count, not allowed for this visit, or full while "Hide full" is on.
+ * A carpark no feed covers ('no-live-count') stays in the main list: having no counter says nothing about
+ * whether it is usable.
  *
  * `pinnedId` is the searched place's own carpark, always kept in the main list so the user sees it. In
  * Best value it takes its ranked place, but never lower than third. In the other sorts it leads.

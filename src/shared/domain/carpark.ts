@@ -1,3 +1,5 @@
+import type { RateListing } from './mall-rates.js';
+
 /** Static details of one HDB carpark, produced by scripts/build-carparks.ts from data.gov.sg. */
 export type CarparkInfo = {
   /** HDB carpark number, e.g. "ACB". Joins to live availability. */
@@ -48,4 +50,25 @@ export type OtherCarpark = {
   lat: number;
   lng: number;
   lots: Lots;
+};
+
+/**
+ * A carpark no live feed covers, such as a hospital's. Location and rates are recorded by hand in
+ * data/site-carparks.json from the operator's own page.
+ */
+export type SiteCarpark = {
+  /** "SITE-" plus a short name, e.g. "SITE-nccs", so it never clashes with HDB or DataMall ids. */
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  /** Where the coordinates come from, e.g. "OneMap". */
+  locationSource: string;
+  rates: RateListing;
+  /** Whose page the rates were read from. */
+  ratesFrom: string;
+  /** Singapore date the rates were last read, e.g. "2026-12-29". */
+  checkedOn: string;
+  /** Something a driver should know before going, or null. */
+  note: string | null;
 };

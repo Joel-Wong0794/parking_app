@@ -10,7 +10,7 @@ import {
   type Place,
   type TrendsResponse,
 } from '../shared/api-schemas.js';
-import type { CarparkInfo, Lots, OtherCarpark } from '../shared/domain/carpark.js';
+import type { CarparkInfo, Lots, OtherCarpark, SiteCarpark } from '../shared/domain/carpark.js';
 import { distanceMeters, isWithinBox, type LatLng } from '../shared/domain/geo.js';
 import { trendSlots } from '../shared/domain/lot-trend.js';
 import { createRatesLookup, type MallRates } from '../shared/domain/mall-rates.js';
@@ -37,6 +37,8 @@ type Deps = {
   uraRates?: Record<string, UraRateBand[]>;
   /** LTA OneMotoring rates, matched to DataMall carparks by name. */
   mallRates?: MallRates[];
+  /** Carparks no live feed covers, such as hospitals. */
+  siteCarparks?: SiteCarpark[];
   providers: Providers;
   now?: () => number;
 };
@@ -49,7 +51,15 @@ const rejectInvalid = (result: { success: boolean }, c: Context) => {
 };
 
 /** All API routes. Positions are never logged. */
-export function createApp({ store, carparks, uraRates = {}, mallRates = [], providers, now }: Deps) {
+export function createApp({
+  store,
+  carparks,
+  uraRates = {},
+  mallRates = [],
+  siteCarparks = [],
+  providers,
+  now,
+}: Deps) {
   const knownIds = new Set(carparks.map((carpark) => carpark.id));
   const ratesFor = createRatesLookup(mallRates);
 
@@ -120,6 +130,7 @@ export function createApp({ store, carparks, uraRates = {}, mallRates = [], prov
         uraRates: carpark.agency === 'URA' ? (uraRates[carpark.id.slice('URA-'.length)] ?? null) : null,
         rates: ratesFor(carpark.name),
       })),
+      ...nearby(siteCarparks).map((carpark) => ({ ...carpark, source: 'site' as const, lots: null })),
     ].sort((a, b) => a.distanceM - b.distanceM);
 
     const body: CarparksResponse = {

@@ -22,6 +22,7 @@ function row(walk: number, cents: number | null, overrides: Partial<Rankable> = 
 
 const almostFull = (lots: number) => ({ status: 'almost-full', available: lots }) as const;
 const runningOut = { status: 'limited', available: 14, total: 100, lotsBefore: 36 } as const;
+const uncounted = { status: 'no-live-count', available: null, total: null } as const;
 const full = { status: 'full', available: 0 } as const;
 
 describe('describePick', () => {
@@ -32,6 +33,14 @@ describe('describePick', () => {
     ['nearest has 2 lots', row(3, 120), [row(1, 120, almostFull(2))], 'Nearest has only 2 lots free.'],
     ['nearest has 1 lot', row(3, 120), [row(1, 120, almostFull(1))], 'Nearest has only 1 lot free.'],
     ['nearest is running out', row(3, 120), [row(1, 120, runningOut)], 'Nearest is running out.'],
+    ['never counted', row(1, 120, uncounted), [], 'No live count, so it may be full.'],
+    ['nearest is never counted', row(3, 120), [row(1, 100, uncounted)], 'Nearest has no live count.'],
+    [
+      'a further carpark is never counted',
+      row(3, 120),
+      [row(5, 100, uncounted)],
+      'Nearest and cheapest with space.',
+    ],
     ['nearest is full', row(3, 120), [row(1, 120, full)], 'Nearest is full.'],
     ['nearest and cheapest', row(1, 120), [row(3, 180)], 'Nearest and cheapest with space.'],
     [
@@ -115,5 +124,13 @@ describe('describeBackup', () => {
       'Running out. Same price, 1 min closer.',
     );
     expect(describeBackup(row(2, 120, runningOut), row(3, 120), false)).toBe('Same price, 1 min closer.');
+  });
+});
+
+describe('describeBackup for a carpark with no live count', () => {
+  it('says so before comparing, except for a later visit', () => {
+    const backup = row(1, 180, uncounted);
+    expect(describeBackup(backup, row(3, 120), true)).toBe('No live count. S$0.60 more, 2 min closer.');
+    expect(describeBackup(backup, row(3, 120), false)).toBe('S$0.60 more, 2 min closer.');
   });
 });

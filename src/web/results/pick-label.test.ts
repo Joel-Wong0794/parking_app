@@ -29,6 +29,7 @@ describe('pickLabel', () => {
     ['first with space', row(), {}, 'Top pick'],
     ['first without a price', row({ cost: { kind: 'unlisted' } }), {}, 'Top pick'],
     ['first in doubt', almostFull, {}, 'Best chance'],
+    ['first with no live count', row({ status: 'no-live-count', available: null }), {}, 'Best chance'],
     ['first for a scheduled start', almostFull, { checkSpace: false }, 'Best value'],
     ['first in another sort', row(), { sort: 'closest' }, 'Closest'],
     ['first when picks changed', full, { picksChanged: true }, 'Earlier pick'],

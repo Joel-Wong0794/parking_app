@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createRatesLookup, estimateMallCost, normalizeName, priceRule, type MallRates } from './mall-rates';
+import {
+  createRatesLookup,
+  estimateMallCost,
+  isEntryBarred,
+  normalizeName,
+  priceRule,
+  type MallRates,
+} from './mall-rates';
 
 const rates = (overrides: Partial<MallRates> = {}): MallRates => ({
   name: 'Tampines Mall',
@@ -41,6 +48,9 @@ describe('priceRule', () => {
     ['$3.50 for 1st hr; $1.75 for next sub.sequent 30min', 120, 700],
     ['$1.50 for 1st hr; $0.80 for sub 30min period', 120, 310],
     ['$3.00 for 1st hr; $0.05 per min', 120, 600],
+    // A per-minute rate restated per hour: the hourly figure is the exact one ($0.036 is $2.18 / 60, rounded).
+    ['$0.04 per min; $2.40 per hr', 90, 360],
+    ['$0.036 per min; $2.18 per hr', 120, 436],
     ['Free', 240, 0],
   ])('prices "%s" over %i minutes as %i cents', (rule, minutes, cents) => {
     expect(priceRule(rule, minutes)).toBe(cents);
@@ -49,6 +59,10 @@ describe('priceRule', () => {
   it('gives no figure for a rule it does not recognise', () => {
     expect(priceRule('$3.00 for 1st hr; $0.05/min up to a maximum charge of $18', 120)).toBeNull();
     expect(priceRule('First hour - Free (first entry only)', 60)).toBeNull();
+  });
+
+  it('gives no figure when the per-minute and hourly prices contradict each other', () => {
+    expect(priceRule('$0.04 per min; $3.50 per hr', 60)).toBeNull();
   });
 });
 
@@ -125,6 +139,29 @@ describe('estimateMallCost', () => {
       weekday: 'Monday to Thursday 7.00am-7.00am: $3.05 for 1st hr; $1.31 for sub. 30min',
     });
     expect(estimateMallCost(split, at('2026-12-08T14:00'), 2, [])).toBeNull();
+  });
+});
+
+describe('hospital listings', () => {
+  // SGH Carpark G: staff only on weekday daytimes.
+  const carparkG = rates({
+    weekday: '7.00am-5.29pm: No Entry (Staff parking only)',
+    weekdayEvening: '5.30pm-9.59pm: $0.036 per min, $2.18 per hr. 10pm-6.59am: $2.16 per entry.',
+    saturday: '7.00am-9.59pm: $2.21 per hr; 10.00pm-6.59am: $2.18 per entry',
+    sunday: 'Same as Saturday',
+  });
+
+  it('reads bands separated by a full stop, with or without minutes ("10pm")', () => {
+    expect(estimateMallCost(carparkG, at('2026-12-08T18:00'), 2, [])).toBe(436);
+    expect(estimateMallCost(carparkG, at('2026-12-08T23:00'), 2, [])).toBe(216);
+  });
+
+  it('knows when the public cannot enter', () => {
+    expect(isEntryBarred(carparkG, at('2026-12-08T14:00'), [])).toBe(true);
+    expect(isEntryBarred(carparkG, at('2026-12-08T17:30'), [])).toBe(false);
+    expect(isEntryBarred(carparkG, at('2026-12-12T14:00'), [])).toBe(false);
+    expect(isEntryBarred(carparkG, at('2026-12-25T14:00'), ['2026-12-25'])).toBe(false);
+    expect(isEntryBarred(rates(), at('2026-12-08T14:00'), [])).toBe(false);
   });
 });
 

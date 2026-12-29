@@ -6,7 +6,7 @@ export function describeCost(row: ResultRow, hours: number): { price: string; no
   const { cost } = row;
   if (cost.kind === 'priced') return { price: formatPrice(cost.cents), note: `Estimated · ${hours}h` };
   if (cost.kind === 'not-allowed') return { price: 'Not allowed', note: cost.reason };
-  if (row.source === 'lta' && row.rates) return { price: 'See rates', note: 'Listed in Details' };
+  if (row.source !== 'hdb' && row.rates) return { price: 'See rates', note: 'Listed in Details' };
   return { price: 'Not listed', note: 'No published rate' };
 }
 

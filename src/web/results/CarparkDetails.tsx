@@ -1,9 +1,9 @@
-import { formatMinuteOfDay, formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
+import { formatSgWhen, parseSgTimestamp } from '../../shared/domain/sg-time';
 import { describeFreeParking, describeShortTermHours } from '../../shared/domain/hours';
-import { describeBand } from '../../shared/domain/ura-rates';
 import { formatAddress, formatPrice } from '../format';
 import { NavigateLink } from '../navigation/NavigateLink';
 import { LotsSparkline } from './LotsSparkline';
+import { ListedRates, PricingNote, Row } from './RateDetails';
 import styles from './Results.module.css';
 import { describeCost, hasStaleCount } from './row-facts';
 import type { ResultRow } from './useCarparkResults';
@@ -14,7 +14,7 @@ const BASIS_NOTE = {
   central: 'Central-area rate applies for part of this visit.',
   night: 'Night parking cap applies.',
   ura: 'Estimated from the rates URA publishes for this carpark.',
-  listed: 'Estimated from the rates listed on LTA OneMotoring.',
+  listed: 'Estimated from the rates listed for this carpark.',
 } as const;
 
 const AGENCY_LABEL = { LTA: 'Mall or development', URA: 'URA public carpark' } as const;
@@ -80,48 +80,21 @@ export function CarparkDetails({ row, hours, history, onShowOnMap }: Props) {
           </>
         ) : (
           <>
-            <Row term="Kind" value={AGENCY_LABEL[row.agency]} />
-            {row.area && <Row term="Area" value={row.area} />}
+            {row.source === 'lta' && <Row term="Kind" value={AGENCY_LABEL[row.agency]} />}
+            {row.source === 'lta' && row.area && <Row term="Area" value={row.area} />}
             {recentRow}
-            {row.uraRates
-              ? row.uraRates.map((band) => (
-                  <Row
-                    key={`${band.start}-${band.end}-${describeBand(band)}`}
-                    term={`${formatMinuteOfDay(band.start)}–${formatMinuteOfDay(band.end)}`}
-                    value={describeBand(band)}
-                  />
-                ))
-              : row.rates && (
-                  <>
-                    <Row term="Weekdays" value={row.rates.weekday} />
-                    {row.rates.weekdayEvening !== '-' && (
-                      <Row term="Weekday evenings" value={row.rates.weekdayEvening} />
-                    )}
-                    <Row term="Saturdays" value={row.rates.saturday} />
-                    <Row term="Sundays and holidays" value={row.rates.sunday} />
-                  </>
-                )}
+            <ListedRates row={row} />
           </>
         )}
-        <Row term="Lots updated" value={updated ? formatSgWhen(updated, now) : 'Not available'} />
+        <Row
+          term="Lots updated"
+          value={
+            row.source === 'site' ? 'Not published' : updated ? formatSgWhen(updated, now) : 'Not available'
+          }
+        />
       </dl>
       <div className={styles.pricing}>
-        <p>
-          {row.source === 'hdb'
-            ? 'Price is an estimate based on standard HDB rates.'
-            : row.uraRates
-              ? 'Live lots from LTA DataMall. Rates from the URA Data Service.'
-              : row.rates
-                ? 'Live lots from LTA DataMall. Rates as listed on LTA OneMotoring; carparks can change them without notice, so check the signs at the entrance.'
-                : 'Live lots from LTA DataMall. This carpark sets its own rates: check the signs at the entrance.'}
-        </p>
-        {row.source === 'lta' && !row.uraRates && row.rates && (
-          <p>
-            <a href={row.rates.pageUrl} target="_blank" rel="noopener noreferrer">
-              See rates on OneMotoring
-            </a>
-          </p>
-        )}
+        <PricingNote row={row} />
         {row.cost.kind === 'priced' && <p>{BASIS_NOTE[row.cost.basis]}</p>}
         {caveats.map((caveat) => (
           <p key={caveat} className={styles.caveat}>
@@ -138,14 +111,5 @@ export function CarparkDetails({ row, hours, history, onShowOnMap }: Props) {
         )}
       </div>
     </>
-  );
-}
-
-function Row({ term, value }: { term: string; value: string }) {
-  return (
-    <div className={styles.row}>
-      <dt>{term}</dt>
-      <dd>{value}</dd>
-    </div>
   );
 }

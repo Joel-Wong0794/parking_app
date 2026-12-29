@@ -1,5 +1,5 @@
 import { describeBackup, describePick } from '../../shared/domain/pick-reason';
-import { isUsable, SORT_LABEL, spaceGroup, type Rankable, type SortKey } from '../../shared/domain/ranking';
+import { isUsable, mayBeFull, SORT_LABEL, type Rankable, type SortKey } from '../../shared/domain/ranking';
 
 /** What a card's label and reason depend on besides the carpark itself. */
 export type PickContext = {
@@ -16,7 +16,7 @@ export type PickContext = {
 const AT_DESTINATION = 'At your destination';
 
 export const isBestChance = (row: Rankable, { index, sort, checkSpace, picksChanged }: PickContext) =>
-  index === 0 && sort === 'best-value' && !picksChanged && spaceGroup(row, checkSpace) === 'doubt';
+  index === 0 && sort === 'best-value' && !picksChanged && mayBeFull(row, checkSpace);
 
 function rankLabel(row: Rankable, context: PickContext): string | null {
   const { index, sort, checkSpace, picksChanged } = context;
